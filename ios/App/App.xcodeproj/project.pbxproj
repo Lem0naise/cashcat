@@ -11,6 +11,7 @@
 		92D4C458A63C41A0ADCE2635 /* AddTransactionIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B369B0C6174C9F85450BD3 /* AddTransactionIntent.swift */; };
 		D0CFE17A5330482B891E69D2 /* CheckBudgetIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCB703DAAD14A70B79E35A6 /* CheckBudgetIntent.swift */; };
 		53139D19576F45B6AA32BF5A /* CashCatShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 606583A1612541B698B568A7 /* CashCatShortcuts.swift */; };
+		CC1000010000000000000001 /* CashCatTabBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000010000000000000001 /* CashCatTabBarController.swift */; };
 		B0212223A3934D3EBFF8568E /* SpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155DD28763B14FA6B8C6BCAE /* SpotlightIndexer.swift */; };
 		214F2762D6ED4E6987E4C3D3 /* AccessoryWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6723BFD6D404EFCBA96B2E7 /* AccessoryWidgetViews.swift */; };
 		F44B8BB28C1D4C0CB8CBAFFC /* QuickAddControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FE43EA5D2604170BAC35350 /* QuickAddControl.swift */; };
@@ -109,6 +110,7 @@
 		AA0000010000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AA0000010000000000000013 /* CashCatWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CashCatWidget.entitlements; sourceTree = "<group>"; };
 		AA0000010000000000000014 /* CashCatWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CashCatWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000010000000000000001 /* CashCatTabBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashCatTabBarController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +206,7 @@
 				AA0000010000000000000002 /* AuthBridgePlugin.m */,
 				BB1001001001001001001001 /* AppIntents */,
 				BB1001001001001001001002 /* Spotlight */,
+				CC0000010000000000000001 /* CashCatTabBarController.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -387,6 +390,7 @@
 				6E9EC09C46284A139ABABA8C /* AuthManager.swift in Sources */,
 				5C6610CECF5F4C2FAA75DDED /* SupabaseClient.swift in Sources */,
 				44F0ED58587E416F82F98D5E /* SpendingData.swift in Sources */,
+				CC1000010000000000000001 /* CashCatTabBarController.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

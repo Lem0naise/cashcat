@@ -3,6 +3,7 @@
 import { debounce } from 'lodash';
 import Image from 'next/image';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Database } from '@/types/supabase';
 import type { TransferWithAccounts } from '@/types/supabase';
 import MoneyInput from './money-input';
@@ -320,6 +321,13 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
         return () => {
             document.body.style.overflow = 'unset';
         };
+    }, [isOpen]);
+
+    // Notify native layer to collapse/expand tab bar
+    useEffect(() => {
+        if (!Capacitor.isNativePlatform()) return;
+        const eventName = isOpen ? 'cashcat:modal-open' : 'cashcat:modal-close';
+        window.dispatchEvent(new CustomEvent(eventName));
     }, [isOpen]);
 
     if (!isOpen) return null;

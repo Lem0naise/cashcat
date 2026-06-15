@@ -3,12 +3,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Capacitor } from '@capacitor/core';
 
 export default function MobileNav() {
     const pathname = usePathname();
     const isActive = (path: string) => pathname === path;
     const router = useRouter();
-    
+
+    // Hide web navbar when native tab bar is active
+    if (Capacitor.isNativePlatform()) {
+        return null;
+    }
+
     const handleAddClick = () => {
         // Always navigate with the showModal parameter
         router.push('/budget/transactions?showModal=true');
@@ -21,14 +27,14 @@ export default function MobileNav() {
                     <Link
                         href="/budget"
                         className={`touch-manipulation flex flex-col items-center justify-center transition-all ${
-                            isActive('/budget') 
-                            ? 'text-green' 
+                            isActive('/budget')
+                            ? 'text-green'
                             : 'text-white/60'
                         }`}
                     >
                         <div className={`p-2 rounded-full transition-all ${
-                            isActive('/budget') 
-                            ? 'bg-green' 
+                            isActive('/budget')
+                            ? 'bg-green'
                             : 'bg-white/20'
                         }`}>
                             <Image
@@ -37,8 +43,8 @@ export default function MobileNav() {
                                 width={20}
                                 height={20}
                                 className={`transition-opacity ${
-                                    isActive('/budget') 
-                                    ? 'opacity-100' 
+                                    isActive('/budget')
+                                    ? 'opacity-100'
                                     : 'image-black opacity-70'
                                 }`}
                             />
@@ -49,14 +55,14 @@ export default function MobileNav() {
                       <Link
                         href="/stats"
                         className={`touch-manipulation flex flex-col items-center justify-center transition-all ${
-                            isActive('/stats') 
-                            ? 'text-green' 
+                            isActive('/stats')
+                            ? 'text-green'
                             : 'text-white/60'
                         }`}
                     >
                         <div className={`p-2 rounded-full transition-all ${
-                            isActive('/stats') 
-                            ? 'bg-green' 
+                            isActive('/stats')
+                            ? 'bg-green'
                             : 'bg-white/20'
                         }`}>
                             <Image
@@ -65,8 +71,8 @@ export default function MobileNav() {
                                 width={20}
                                 height={20}
                                 className={`transition-opacity ${
-                                    isActive('/stats') 
-                                    ? 'opacity-100' 
+                                    isActive('/stats')
+                                    ? 'opacity-100'
                                     : 'image-black opacity-70'
                                 }`}
                             />
@@ -79,14 +85,14 @@ export default function MobileNav() {
                     <Link
                         href="/budget/transactions"
                         className={`touch-manipulation flex flex-col items-center justify-center transition-all ${
-                            isActive('/budget/transactions') 
-                            ? 'text-green' 
+                            isActive('/budget/transactions')
+                            ? 'text-green'
                             : 'text-white/60'
                         }`}
                     >
                         <div className={`p-2 rounded-full transition-all ${
-                            isActive('/budget/transactions') 
-                            ? 'bg-green' 
+                            isActive('/budget/transactions')
+                            ? 'bg-green'
                             : 'bg-white/20'
                         }`}>
                             <Image
@@ -95,8 +101,8 @@ export default function MobileNav() {
                                 width={20}
                                 height={20}
                                 className={`transition-opacity ${
-                                    isActive('/budget/transactions') 
-                                    ? 'opacity-100' 
+                                    isActive('/budget/transactions')
+                                    ? 'opacity-100'
                                     : 'opacity-70 image-black'
                                 }`}
                             />
@@ -104,18 +110,18 @@ export default function MobileNav() {
                         <span className="text-xs">Transactions</span>
                     </Link>
 
-                      
+
                     <Link
                         href="/account"
                         className={`touch-manipulation flex flex-col items-center justify-center transition-all ${
-                            isActive('/account') 
-                            ? 'text-green' 
+                            isActive('/account')
+                            ? 'text-green'
                             : 'text-white/60'
                         }`}
                     >
                         <div className={`p-2 rounded-full transition-all ${
-                            isActive('/account') 
-                            ? 'bg-green' 
+                            isActive('/account')
+                            ? 'bg-green'
                             : 'bg-white/20'
                         }`}>
                             <Image
@@ -124,8 +130,8 @@ export default function MobileNav() {
                                 width={20}
                                 height={20}
                                 className={`transition-opacity ${
-                                    isActive('/account') 
-                                    ? 'opacity-100' 
+                                    isActive('/account')
+                                    ? 'opacity-100'
                                     : 'image-black opacity-70'
                                 }`}
                             />
@@ -152,7 +158,7 @@ export default function MobileNav() {
                     </button>
                 </div>
 
-            
+
             </div>
 
         </nav>

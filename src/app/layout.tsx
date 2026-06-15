@@ -7,6 +7,7 @@ import { Providers } from './providers';
 import { SyncInitializer } from './components/sync-initializer';
 import SupabaseProvider from './contexts/supabase-provider';
 import OfflineBadge from './components/OfflineBadge';
+import NativeNavigationBridge from './components/native-navigation-bridge';
 import "./globals.css";
 
 const USEFont = Gabarito({
@@ -85,6 +86,7 @@ export default function RootLayout({
           <SupabaseProvider>
             <OfflineBadge />
             <SyncInitializer />
+            <NativeNavigationBridge />
             {children}
           </SupabaseProvider>
         </Providers>
