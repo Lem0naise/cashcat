@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import MobileNav from "../components/mobileNav";
 import Navbar from "../components/navbar";
@@ -8,24 +8,33 @@ import ProtectedRoute from "../components/protected-route";
 import Sidebar from "../components/sidebar";
 import FeedbackModal from "../components/feedback-modal";
 import DeleteAccountModal from "../components/delete-account-modal";
+import DeleteDataModal from "../components/delete-data-modal";
 import { useSupabase } from '../contexts/supabase-provider';
 import { createClient } from '../utils/supabase';
 import Link from 'next/link';
 import { usePwaPrompt } from '@/app/components/usePwaPrompt';
 import { Capacitor } from '@capacitor/core';
 import { currentVersion } from '../../lib/changelog';
+import { UpgradeButton } from '../components/upgrade-button';
+import { ProBadge } from '../components/pro-badge';
+import { useSubscription } from '@/hooks/useSubscription';
 
 
 export default function Account() {
     const router = useRouter();
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const { user } = useSupabase();
     const { promptToInstall, isInstallable } = usePwaPrompt();
     const [isInstallDismissed, setIsInstallDismissed] = useState(false);
     const [showFeedbackModal, setShowFeedbackModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [deleteConfirmStep, setDeleteConfirmStep] = useState(0); // 0: normal, 1: are you sure
+    const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
+    const [clearDataConfirmStep, setClearDataConfirmStep] = useState(0); // 0: normal, 1: are you sure
     const [contactConfirmStep, setContactConfirmStep] = useState(0); // 0: normal, 1: click again to email
+
+    // Subscription state
+    const { subscription: subscriptionStatus, loading: subscriptionLoading } = useSubscription();
 
     // Load dismissed state from localStorage
     useEffect(() => {
@@ -70,6 +79,16 @@ export default function Account() {
         } else {
             setShowDeleteModal(true);
             setDeleteConfirmStep(0);
+        }
+    };
+
+    const handleClearData = () => {
+        if (clearDataConfirmStep === 0) {
+            setClearDataConfirmStep(1);
+            setTimeout(() => setClearDataConfirmStep(0), 5000);
+        } else {
+            setShowDeleteDataModal(true);
+            setClearDataConfirmStep(0);
         }
     };
 
@@ -156,37 +175,124 @@ export default function Account() {
 
 
 
+                        {/* CashCat Pro Subscription */}
+                        <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
+                            <div className="flex items-center gap-2 mb-2">
+                                <h2 className="text-lg font-semibold">CashCat Pro</h2>
+                                {subscriptionStatus?.isActive && <ProBadge />}
+                            </div>
+
+                            {subscriptionLoading ? (
+                                <div className="flex items-center gap-2 text-sm text-white/50">
+                                    <div className="w-4 h-4 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+                                    Loading subscription…
+                                </div>
+                            ) : subscriptionStatus?.isActive ? (
+                                <div className="space-y-2">
+                                    <p className="text-sm text-white/70">You&apos;re on CashCat Pro! Thanks for your support!</p>
+                                    {subscriptionStatus.renewsAt && (
+                                        <p className="text-xs text-white/40">
+                                            Renews on {new Date(subscriptionStatus.renewsAt).toLocaleDateString()}
+                                        </p>
+                                    )}
+                                    <p className="text-xs text-white/40">
+                                        Manage in the{' '}
+                                        <a
+                                            href="https://app.lemonsqueezy.com/my-orders"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="text-green hover:underline"
+                                        >
+                                            Lemon Squeezy portal
+                                        </a>.
+                                    </p>
+                                </div>
+                            ) : isNative ? (
+                                <div className="space-y-1.5">
+                                    <p className="text-sm text-white/70">
+                                        Subscribe via <span className="text-green font-semibold">cashcat.app</span> in your browser.
+                                    </p>
+                                    <p className="text-xs text-white/40">Web subscriptions sync here automatically.</p>
+                                </div>
+                            ) : (
+                                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                    <div className="min-w-0">
+                                        <p className="text-sm text-white/70 mb-1">
+                                            Unlock advanced analytics and more with CashCat Pro.
+                                        </p>
+                                        <ul className="text-sm text-white/60 space-y-1">
+                                            {['Money Flow Diagram', 'Advanced spending insights', 'More features coming soon'].map(f => (
+                                                <li key={f} className="flex items-center gap-2">
+                                                    <span className="text-green text-xs">✓</span>{f}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                    <div className="w-full md:w-auto md:shrink-0">
+                                        <UpgradeButton />
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                         {/* Discord Account */}
-                        <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-semibold">Join Our Discord</h2>
+                        <div className="mt-4 p-4 bg-white/[.02] rounded-lg border-b-4">
+                            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                <div className="min-w-0">
+                                    <h2 className="text-lg font-semibold mb-1">Join Our Discord</h2>
+                                    <p className="text-sm text-white/70">
+                                        Join CashCat&apos;s community and chat with developers.
+                                    </p>
+                                </div>
+                                <Link
+                                    href="https://discord.gg/C9mYnEdAQA"
+                                    target="_blank"
+                                    className="w-full md:w-auto text-center px-3 py-1.5 text-sm bg-green text-black rounded-lg transition-all hover:bg-green-dark disabled:opacity-50 md:shrink-0"
+                                >
+                                    Join Discord
+                                </Link>
                             </div>
-                            <p className="text-sm text-white/70 mb-4">Join CashCat's Discord for easy access to our community and developers.</p>
-                            <Link
-                                href="https://discord.gg/C9mYnEdAQA"
-                                target="_blank"
-                                className="w-full block text-center px-4 py-2 bg-green text-black rounded-lg transition-all hover:bg-green-dark disabled:opacity-50"
-                            >
-                                Join Our Discord
-                            </Link>
+                        </div>
+
+                        {/* Docs & Knowledgebase */}
+                        <div className="mt-4 p-4 bg-white/[.02] rounded-lg border-b-4">
+                            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                <div className="min-w-0">
+                                    <h2 className="text-lg font-semibold mb-1">Docs & Knowledgebase</h2>
+                                    <p className="text-sm text-white/70">
+                                        Quickstarts, budgeting guidance, and common questions.
+                                    </p>
+                                </div>
+                                <Link
+                                    href="/docs"
+                                    className="w-full md:w-auto text-center px-3 py-1.5 text-sm bg-green text-black rounded-lg transition-all hover:bg-green-dark disabled:opacity-50 md:shrink-0"
+                                >
+                                    Open Docs
+                                </Link>
+                            </div>
                         </div>
 
 
-                        <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
-                            <div className="flex items-center justify-between mb-4">
-                                <h2 className="text-lg font-semibold">Docs & Knowledgebase</h2>
+                        {/* Google Play Link */}
+                        {isNative && ( <div className="mt-4 p-4 bg-white/[.02] rounded-lg border-b-4">
+                            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                <div className="min-w-0">
+                                    <h2 className="text-lg font-semibold mb-1">View on Google Play</h2>
+                                    <p className="text-sm text-white/70">
+                                        View CashCat on the Google Play Store.
+                                    </p>
+                                </div>
+                                <Link
+                                    href="https://play.google.com/store/apps/details?id=com.lemonaise.cashcat"
+                                    target="_blank"
+                                    className="w-full md:w-auto text-center px-3 py-1.5 text-sm bg-green text-black rounded-lg transition-all hover:bg-green-dark disabled:opacity-50 md:shrink-0"
+                                >
+                                    Google Play
+                                </Link>
                             </div>
-                            <p className="text-sm text-white/70 mb-4">The docs contain quickstart guides, explanations of how to budget, and common questions.</p>
-                            <Link
-                                href='/docs'
-                                className="w-full block text-center px-4 py-2 bg-green text-black rounded-lg transition-all hover:bg-green-dark disabled:opacity-50"
-
-                            >
-                                Documentation
-                            </Link>
                         </div>
-
-
+)}
+                       
 
                         {/* API Keys */}
                         {!isNative && ApiKeyManager && <ApiKeyManager />}
@@ -227,6 +333,15 @@ export default function Account() {
                                         }`}
                                 >
                                     {contactConfirmStep === 1 ? 'Click again to email lemonaise.dev@gmail.com' : 'Contact Support'}
+                                </button>
+                                <button
+                                    onClick={handleClearData}
+                                    className={`w-full px-4 py-2 rounded-lg transition-all text-left font-medium ${clearDataConfirmStep === 1
+                                        ? 'bg-reddy/20 text-reddy hover:bg-reddy/30 border border-reddy/30'
+                                        : 'bg-white/[.05] hover:bg-white/[.08] text-white/70 hover:text-reddy'
+                                        }`}
+                                >
+                                    {clearDataConfirmStep === 1 ? 'Are you sure? Click again to confirm' : 'Clear Data'}
                                 </button>
                                 <button
                                     onClick={handleDeleteAccount}
@@ -290,6 +405,14 @@ export default function Account() {
                 <FeedbackModal
                     isOpen={showFeedbackModal}
                     onClose={() => setShowFeedbackModal(false)}
+                />
+
+                <DeleteDataModal
+                    isOpen={showDeleteDataModal}
+                    onClose={() => {
+                        setShowDeleteDataModal(false);
+                        setClearDataConfirmStep(0);
+                    }}
                 />
 
                 <DeleteAccountModal

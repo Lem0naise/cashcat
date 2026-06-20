@@ -3,6 +3,10 @@
 import { format } from 'date-fns';
 import Image from 'next/image';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useSubscription } from '@/hooks/useSubscription';
+import { ProBadge } from './pro-badge';
+import { ProGateOverlay } from './pro-gate-overlay';
 
 interface ChartControlsProps {
   timeRange: '7d' | '30d' | 'mtd' | '3m' | 'ytd' | '12m' | 'all' | 'custom';
@@ -16,6 +20,7 @@ interface ChartControlsProps {
   availableCategories: { id: string; name: string; group: string }[];
   selectedCategories: string[];
   onCategoriesChange: (categories: string[]) => void;
+  onShare?: () => void;
 }
 
 export default function ChartControls({
@@ -29,9 +34,12 @@ export default function ChartControls({
   onGroupsChange,
   availableCategories,
   selectedCategories,
-  onCategoriesChange
+  onCategoriesChange,
+  onShare,
 }: ChartControlsProps) {
   const [showCustomDates, setShowCustomDates] = useState(false);
+  const [showProGate, setShowProGate] = useState(false);
+  const { subscription } = useSubscription();
 
   const timeRangeOptions = [
     { value: '7d', label: 'Last 7 Days' },
@@ -77,11 +85,15 @@ export default function ChartControls({
       {/* Time Range Controls */}
       <div className="bg-white/[.03] rounded-lg p-4">
         <h3 className="font-medium mb-3">Time Range</h3>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
           {timeRangeOptions.map(option => (
             <button
               key={option.value}
               onClick={() => {
+                if (option.value === 'custom' && !subscription?.isActive) {
+                  setShowProGate(true);
+                  return;
+                }
                 onTimeRangeChange(option.value);
                 if (option.value === 'custom') {
                   setShowCustomDates(true);
@@ -89,15 +101,28 @@ export default function ChartControls({
                   setShowCustomDates(false);
                 }
               }}
-              className={`px-3 py-2 text-sm rounded-lg transition-all ${
+              className={`px-3 py-1 text-sm rounded-lg transition-all ${
                 timeRange === option.value
                   ? 'bg-green text-black'
                   : 'bg-white/[.05] hover:bg-white/[.1] text-white/70'
-              }`}
+              } ${option.value === 'custom' && !subscription?.isActive ? 'flex items-center gap-1.5' : ''}`}
             >
               {option.label}
+              {option.value === 'custom' && !subscription?.isActive && <ProBadge />}
             </button>
           ))}
+          {onShare && (
+            <button
+              onClick={onShare}
+              title="Share"
+              className="ml-auto flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[.04] border border-white/[.08] text-white/60 hover:bg-white/[.08] hover:text-white/90 transition-colors text-sm font-medium"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+              </svg>
+              <span className="hidden sm:inline">Share</span>
+            </button>
+          )}
         </div>
 
         {/* Custom Date Picker */}
@@ -204,6 +229,22 @@ export default function ChartControls({
           )}
         </div>
       </div>
+
+      {/* Pro Gate Overlay for Custom Range */}
+      {showProGate && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 py-8 font-[family-name:var(--font-suse)]"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowProGate(false); }}
+        >
+          <ProGateOverlay
+            featureName="Custom Date Ranges"
+            featureDescription="Set any start and end date for your charts and stats with CashCat Pro."
+            dismissible={true}
+            onClose={() => setShowProGate(false)}
+          />
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

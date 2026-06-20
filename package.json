@@ -1,6 +1,6 @@
 {
   "name": "cashcat",
-  "version": "0.11.0",
+  "version": "0.14.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,10 +12,13 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.0.2",
+    "@capacitor/app": "^8.0.1",
     "@capacitor/cli": "^8.0.2",
     "@capacitor/core": "^8.0.2",
+    "@capacitor/filesystem": "^8.1.2",
     "@capacitor/ios": "^8.1.0",
     "@capacitor/network": "^8.0.1",
+    "@capacitor/share": "^8.0.1",
     "@supabase/auth-ui-react": "^0.4.7",
     "@supabase/auth-ui-shared": "^0.1.8",
     "@supabase/ssr": "^0.8.0",
@@ -40,14 +43,18 @@
     "d3-shape": "^3.2.0",
     "date-fns": "^3.6.0",
     "expr-eval": "^2.0.2",
+    "html-to-image": "^1.11.13",
     "idb-keyval": "^6.2.2",
     "lodash": "^4.17.21",
     "next": "15.3.8",
     "next-pwa": "^5.6.0",
+    "posthog-js": "^1.357.0",
+    "posthog-node": "^5.26.1",
     "react": "^19.0.0",
     "react-chartjs-2": "^5.2.0",
     "react-dom": "^19.0.0",
     "react-hot-toast": "^2.5.2",
+    "resend": "^6.4.2",
     "shelljs": "^0.10.0",
     "zod": "^4.3.6"
   },
@@ -62,6 +69,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.2.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^4.0.18"
   }
 }

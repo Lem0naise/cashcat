@@ -15,6 +15,8 @@ import { useGroups } from '../hooks/useGroups';
 import { useVendors } from '../hooks/useVendors';
 import { useTransactions } from '../hooks/useTransactions';
 import { useAssignments } from '../hooks/useAssignments';
+import { suggestCategory, resolveCategory } from '../utils/vendor-categories';
+import posthog from 'posthog-js';
 
 type Transaction = Database['public']['Tables']['transactions']['Row'];
 
@@ -58,8 +60,8 @@ type TransactionModalProps = {
 
 export default function TransactionModal({ transaction, transfer, isOpen, onClose, onSubmit, onDelete, onSubmitTransfer, onUpdateTransfer, onDeleteTransfer }: TransactionModalProps) {
     // TanStack Query hooks for cached data
-    const { data: cachedAccounts = [] } = useAccounts();
-    const { data: cachedCategories = [] } = useCategories();
+    const { data: cachedAccounts = [], isLoading: isAccountsLoading } = useAccounts();
+    const { data: cachedCategories = [], isLoading: isCategoriesLoading } = useCategories();
     const { data: cachedGroups = [] } = useGroups();
     const { data: cachedVendors = [] } = useVendors();
     const { data: cachedTransactions = [] } = useTransactions();
@@ -87,12 +89,14 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
     const [vendorSuggestions, setVendorSuggestions] = useState<Vendor[]>([]);
     const [showSuggestions, setShowSuggestions] = useState(false);
     const [vendorInputFocused, setVendorInputFocused] = useState(false);
+    const [similarVendorWarning, setSimilarVendorWarning] = useState<Vendor | null>(null);
+    const [isCategoryAutoSuggested, setIsCategoryAutoSuggested] = useState(false);
     const vendorRef = useRef<HTMLDivElement>(null);
     const vendorInputRef = useRef<HTMLInputElement>(null);
 
     // Derive loading states from hooks
-    const loadingCategories = cachedCategories.length === 0;
-    const loadingAccounts = cachedAccounts.length === 0;
+    const loadingCategories = isCategoriesLoading;
+    const loadingAccounts = isAccountsLoading;
 
     // Map cached data to component format
     const accounts = useMemo(() =>
@@ -118,6 +122,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
         setFromAccountId('');
         setToAccountId('');
         setType('payment');
+        setIsCategoryAutoSuggested(false);
     };
 
     // Handle mode toggle
@@ -166,6 +171,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             setAccountId('');
             setFromAccountId('');
             setToAccountId('');
+            setIsCategoryAutoSuggested(false);
         }
     }, [isOpen, transaction, transfer]);
 
@@ -206,6 +212,62 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
         setVendor(value);
         setShowSuggestions(true);
         searchVendors(value);
+
+        // Detect a very close but non-exact match to an existing vendor name
+        if (value.trim().length >= 3) {
+            const trimmed = value.trim().toLowerCase();
+            const similar = allVendors.find(v => {
+                const vn = v.name.toLowerCase();
+                if (vn === trimmed) return false; // exact match — autocomplete handles it
+                if (vn === 'starting balance') return false;
+                // Simple bigram similarity
+                const getBigrams = (s: string) => { const set = new Set<string>(); for (let i = 0; i < s.length - 1; i++) set.add(s.slice(i, i + 2)); return set; };
+                const ba = getBigrams(trimmed); const bb = getBigrams(vn);
+                let intersection = 0; for (const b of ba) { if (bb.has(b)) intersection++; }
+                const union = ba.size + bb.size - intersection;
+                const score = union === 0 ? 0 : intersection / union;
+                return score >= 0.75;
+            });
+            setSimilarVendorWarning(similar ?? null);
+
+            // Auto-categorize via keyword engine only when this is a brand-new vendor
+            // (no prior transactions for this name) and no category is set yet
+            const hasHistory = cachedTransactions.some(
+                t => t.vendor.toLowerCase() === trimmed
+            );
+            if (!hasHistory && !categoryId) {
+                const suggestion = suggestCategory(value);
+                if (suggestion) {
+                    const match = resolveCategory(suggestion, categories);
+                    if (match) {
+                        setCategoryId(match.id);
+                        setIsCategoryAutoSuggested(true);
+                    }
+                }
+            } else if (!hasHistory && isCategoryAutoSuggested) {
+                // Vendor text changed — refresh the suggestion
+                const suggestion = suggestCategory(value);
+                if (suggestion) {
+                    const match = resolveCategory(suggestion, categories);
+                    if (match) {
+                        setCategoryId(match.id);
+                    } else {
+                        setCategoryId('');
+                        setIsCategoryAutoSuggested(false);
+                    }
+                } else {
+                    setCategoryId('');
+                    setIsCategoryAutoSuggested(false);
+                }
+            }
+        } else {
+            setSimilarVendorWarning(null);
+            // Clear auto-suggestion if input is too short
+            if (isCategoryAutoSuggested) {
+                setCategoryId('');
+                setIsCategoryAutoSuggested(false);
+            }
+        }
     };
 
     // Calculate category remaining from cached data
@@ -285,11 +347,15 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
     const handleVendorSelect = (vendorName: string) => {
         setVendor(vendorName);
         setShowSuggestions(false);
+        setSimilarVendorWarning(null);
+        setIsCategoryAutoSuggested(false);
     };
 
     const selectVendor = (vendorName: string) => {
         setVendor(vendorName);
         setShowSuggestions(false);
+        setSimilarVendorWarning(null);
+        setIsCategoryAutoSuggested(false);
 
         // Find the most recent transaction for this vendor from cached data
         const vendorTransactions = cachedTransactions
@@ -367,15 +433,23 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             // Check if editing or creating transfer
             if (transfer && onUpdateTransfer) {
                 onUpdateTransfer(transferData);
+
+                posthog.capture('transfer_updated', {
+                    transfer_data: transferData
+                });
+
             } else if (onSubmitTransfer) {
                 onSubmitTransfer(transferData);
+                posthog.capture('transfer_added', {
+                    transfer_data: transferData
+                });
             }
         } else {
             // Transaction validation and submission
             if (type === 'payment' && !categoryId) return; // Prevent submission if no category selected for payments
             if (!accountId) return; // Prevent submission if no account selected
 
-            onSubmit({
+            const transactionData = {
                 amount: type === 'payment' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount),
                 type: type || 'payment', // Ensure type is never undefined
                 date,
@@ -383,7 +457,18 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                 account_id: accountId,
                 description: description || undefined,
                 category_id: type === 'payment' ? categoryId : null // Only include category for payments
-            });
+            };
+
+            onSubmit(transactionData);
+
+            if (transaction) {
+                posthog.capture('transaction_updated', transactionData);
+            } else {
+                posthog.capture('transaction_created', {
+                    ...transactionData,
+                    auto_suggested: isCategoryAutoSuggested
+                });
+            }
         }
 
         // Reset form
@@ -573,18 +658,47 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                                                 ))}
                                         </div>
                                     )}
+                                    {/* Similar-vendor warning — shown when input closely resembles an existing vendor */}
+                                    {similarVendorWarning && !showSuggestions && vendor.trim().toLowerCase() !== similarVendorWarning.name.toLowerCase() && (
+                                        <div className="mt-1.5 flex items-center gap-2 px-2 py-1.5 rounded-md bg-yellow-500/10 border border-yellow-500/25 text-xs text-yellow-300/90">
+                                            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" className="flex-shrink-0 text-yellow-400">
+                                                <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                                            </svg>
+                                            <span>
+                                                Similar to existing vendor{' '}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => selectVendor(similarVendorWarning.name)}
+                                                    className="font-semibold underline underline-offset-2 hover:text-yellow-200 transition-colors"
+                                                >
+                                                    "{similarVendorWarning.name}"
+                                                </button>
+                                                {' '}— use it?
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {type === 'payment' && (
                                     <div>
                                         <div className="flex justify-between items-center mb-0.5">
                                             <label className={`block text-sm ${categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : 'text-white/50'}`}>Category</label>
-
+                                            {isCategoryAutoSuggested && (
+                                                <span className="flex items-center gap-1 text-xs text-white/30 select-none">
+                                                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" className="flex-shrink-0">
+                                                        <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                                                    </svg>
+                                                    Auto-suggested
+                                                </span>
+                                            )}
                                         </div>
                                         <GroupedDropdown
                                             required={type === 'payment'}
                                             value={categoryId}
-                                            onChange={setCategoryId}
+                                            onChange={(val) => {
+                                                setCategoryId(val);
+                                                setIsCategoryAutoSuggested(false);
+                                            }}
                                             options={categories.map((category) => {
                                                 const group = groups.find(g => g.id === category.group);
                                                 return {
@@ -593,8 +707,8 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                                                     group: group?.name || 'Other'
                                                 };
                                             })}
-                                            placeholder={loadingCategories ? 'Loading categories...' : 'Select a category'}
-                                            disabled={loadingCategories}
+                                            placeholder={loadingCategories ? 'Loading categories...' : (categories.length === 0 ? 'You have no categories, go to onboarding' : 'Select a category')}
+                                            disabled={loadingCategories || categories.length === 0}
                                             loading={loadingCategories}
                                             className={categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : ''}
                                         />
@@ -612,8 +726,8 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                                             label: account.name,
                                             subtitle: account.type,
                                         }))}
-                                        placeholder={loadingAccounts ? 'Loading accounts...' : 'Select an account'}
-                                        disabled={loadingAccounts}
+                                        placeholder={loadingAccounts ? 'Loading accounts...' : (accounts.length === 0 ? 'You have no accounts, go to onboarding' : 'Select an account')}
+                                        disabled={loadingAccounts || accounts.length === 0}
                                         loading={loadingAccounts}
                                         icon="/bank.svg"
                                     />

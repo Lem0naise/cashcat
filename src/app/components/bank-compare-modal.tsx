@@ -2,13 +2,14 @@
 
 import { createClient } from '@/app/utils/supabase';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Database } from '@/types/supabase';
 import TransactionModal from './transaction-modal';
 import MoneyInput from './money-input';
 import { getCachedUserId } from '../hooks/useAuthUserId';
 import { useTransfers } from '../hooks/useTransfers';
+import { formatCurrency, getCurrencySymbol } from './charts/utils';
 import { TransferWithAccounts } from '@/types/supabase';
 
 type Transaction = Database['public']['Tables']['transactions']['Row'] & {
@@ -32,7 +33,8 @@ type BankCompareModalProps = {
     onClose: () => void;
     transactions: Transaction[];
     onTransactionUpdated: () => void;
-    bankAccountId: string | null
+    bankAccountId: string | null;
+    postImport?: boolean;
 };
 
 export default function BankCompareModal({
@@ -41,8 +43,9 @@ export default function BankCompareModal({
     bankAccountId,
     transactions,
     onTransactionUpdated,
+    postImport = false,
 }: BankCompareModalProps) {
-    const supabase = createClient();
+    const supabase = useMemo(() => createClient(), []);
     const [bankBalance, setBankBalance] = useState('');
     const [step, setStep] = useState<'input' | 'results' | 'correction'>('input');
     const [difference, setDifference] = useState(0);
@@ -52,33 +55,31 @@ export default function BankCompareModal({
     const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
     const [showTransactionModal, setShowTransactionModal] = useState(false);
     const [correctionAmount, setCorrectionAmount] = useState('');
-    const [usableTransactions, setUsableTransactions] = useState(transactions);
     const { data: transfers = [] } = useTransfers();
-    const [usableTransfers, setUsableTransfers] = useState<TransferWithAccounts[]>([]);
     const [lastReconciliation, setLastReconciliation] = useState<{
         reconciled_at: string;
         bank_balance: number;
     } | null>(null);
 
+    // Derive filtered transactions/transfers from props — no state needed, avoids infinite loop
+    const usableTransactions = useMemo(() =>
+        transactions.filter(t => t.account_id === bankAccountId),
+        [transactions, bankAccountId]
+    );
+
+    const usableTransfers = useMemo(() =>
+        transfers.filter(t =>
+            t.from_account_id === bankAccountId || t.to_account_id === bankAccountId
+        ),
+        [transfers, bankAccountId]
+    );
+
     // Calculate budget balance from transactions and transfers
     useEffect(() => {
-        // filter transactions by the current bank account
-        const filteredTransactions = (transactions.filter(transaction =>
-            transaction.account_id === bankAccountId
-        ));
-
-        // filter transfers by the current bank account
-        const filteredTransfers = transfers.filter(transfer =>
-            transfer.from_account_id === bankAccountId || transfer.to_account_id === bankAccountId
-        );
-
-        setUsableTransactions(filteredTransactions);
-        setUsableTransfers(filteredTransfers);
-
-        const transactionBalance = filteredTransactions
+        const transactionBalance = usableTransactions
             .reduce((total, transaction) => total + transaction.amount, 0);
 
-        const transferBalance = filteredTransfers.reduce((total, transfer) => {
+        const transferBalance = usableTransfers.reduce((total, transfer) => {
             if (transfer.to_account_id === bankAccountId) {
                 return total + transfer.amount;
             } else if (transfer.from_account_id === bankAccountId) {
@@ -88,7 +89,7 @@ export default function BankCompareModal({
         }, 0);
 
         setBudgetBalance(transactionBalance + transferBalance);
-    }, [transactions, transfers, bankAccountId]);
+    }, [usableTransactions, usableTransfers, bankAccountId]);
 
     // Fetch last reconciliation data
     useEffect(() => {
@@ -131,13 +132,6 @@ export default function BankCompareModal({
         };
     }, [isOpen]);
 
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('en-GB', {
-            style: 'currency',
-            currency: 'GBP',
-            minimumFractionDigits: 2
-        }).format(amount);
-    };
 
     const handleCompare = async () => {
         const bankAmount = parseFloat(bankBalance);
@@ -148,6 +142,22 @@ export default function BankCompareModal({
 
         const diff = bankAmount - budgetBalance;
         setDifference(diff);
+
+        // Post-import mode: skip the diff/results screen entirely.
+        // Just apply a balance correction immediately so the starting balance
+        // is set to whatever the user says their real bank balance is.
+        if (postImport) {
+            if (Math.abs(diff) < 0.01) {
+                // Balances already match — save reconciliation and close.
+                await saveReconciliation(bankAmount);
+                handleClose();
+            } else {
+                await applyBalanceCorrection(diff);
+            }
+            return;
+        }
+
+        // Normal flow below ---------------------------------------------------
 
         // If balances match, save reconciliation
         if (Math.abs(diff) < 0.01) {
@@ -283,48 +293,41 @@ export default function BankCompareModal({
         }
     };
 
-    const handleBalanceCorrection = async () => {
+    const applyBalanceCorrection = async (correctionAmountNum: number) => {
         try {
-            const correctionAmountNum = parseFloat(correctionAmount);
-            if (isNaN(correctionAmountNum)) {
-                toast.error('Please enter a valid correction amount');
-                return;
-            }
-
             const userId = getCachedUserId();
             if (!userId) throw new Error('Not authenticated');
 
-            // Insert a Balance Correction 
-            {/*const { error } = await supabase
-                .from('transactions')
-                .insert({
-                    user_id: user.id,
-                    amount: correctionAmountNum,
-                    type: correctionAmountNum > 0 ? 'income' : 'income',
-                    date: new Date().toISOString().split('T')[0],
-                    vendor: 'Balance Correction',
-                    description: `Bank reconciliation adjustment: ${formatCurrency(correctionAmountNum)}`,
-                    created_at: new Date().toISOString(),
-                });
-            if (error) throw error;
-            */}
-
-            // Instead, adjust the starting balance
+            // Adjust the starting balance transaction for this account
             const startingTransaction = usableTransactions.find(t => t.type === 'starting' && t.account_id === bankAccountId);
 
             if (!startingTransaction) {
-                toast.error("Could not find starting transaction. Please contact support.");
-                return;
-            }
-            const newAmount = startingTransaction.amount + correctionAmountNum;
+                // No starting transaction exists yet (e.g. after a CSV import with no starting balance row).
+                // Insert one now with the correction amount as the initial balance.
+                if (!bankAccountId) throw new Error('No account selected');
+                const { error: insertError } = await supabase
+                    .from('transactions')
+                    .insert({
+                        amount: correctionAmountNum,
+                        type: 'starting',
+                        date: new Date().toISOString().split('T')[0],
+                        vendor: 'Starting Balance',
+                        account_id: bankAccountId,
+                        created_at: new Date().toISOString(),
+                        user_id: userId,
+                    });
+                if (insertError) throw insertError;
+            } else {
+                const newAmount = startingTransaction.amount + correctionAmountNum;
 
-            const { error } = await supabase
-                .from('transactions')
-                .update({
-                    amount: newAmount,
-                })
-                .eq('id', startingTransaction.id);
-            if (error) throw error;
+                const { error } = await supabase
+                    .from('transactions')
+                    .update({
+                        amount: newAmount,
+                    })
+                    .eq('id', startingTransaction.id);
+                if (error) throw error;
+            }
 
             toast.success('Balance correction added successfully');
             onTransactionUpdated();
@@ -333,6 +336,15 @@ export default function BankCompareModal({
             console.error('Error adding balance correction:', error);
             toast.error('Failed to add balance correction');
         }
+    };
+
+    const handleBalanceCorrection = async () => {
+        const correctionAmountNum = parseFloat(correctionAmount);
+        if (isNaN(correctionAmountNum)) {
+            toast.error('Please enter a valid correction amount');
+            return;
+        }
+        await applyBalanceCorrection(correctionAmountNum);
     };
 
     const handleClose = () => {
@@ -372,7 +384,7 @@ export default function BankCompareModal({
                         }`}
                 >
                     <div className="flex justify-between items-center p-4 pt-[calc(env(safe-area-inset-top)+1rem)] md:p-0 md:mb-6 border-b border-white/[.15] md:border-0">
-                        <h2 className="text-xl font-bold">Compare with Bank</h2>
+                        <h2 className="text-xl font-bold">{postImport ? 'Reconcile Account' : 'Compare with Bank'}</h2>
                         <button
                             onClick={handleClose}
                             className="p-2 hover:bg-white/[.05] rounded-full transition-colors text-white"
@@ -407,15 +419,26 @@ export default function BankCompareModal({
                                         />
                                     </div>
 
-                                    <div className="bg-blue/10 border border-blue/20 rounded-lg p-4">
-                                        <h4 className="font-medium text-blue mb-2">How this works:</h4>
-                                        <ul className="text-sm text-white/70 space-y-1 list-disc list-inside">
-                                            <li>Enter your current bank account balance</li>
-                                            <li>We'll compare it with your CashCat balance</li>
-                                            <li>If they don't match, we'll help you find the issue</li>
-                                            <li>You can edit transactions or add a correction</li>
-                                        </ul>
-                                    </div>
+                                    {postImport ? (
+                                        <div className="bg-blue/10 border border-blue/20 rounded-lg p-4">
+                                            <h4 className="font-medium text-blue mb-2">Why reconcile after importing?</h4>
+                                            <ul className="text-sm text-white/70 space-y-1 list-disc list-inside">
+                                                <li>Your CSV import created a starting balance of {getCurrencySymbol()}0</li>
+                                                <li>Enter your real bank balance to fix that automatically</li>
+                                                <li>This ensures your CashCat balance matches your bank exactly</li>
+                                            </ul>
+                                        </div>
+                                    ) : (
+                                        <div className="bg-blue/10 border border-blue/20 rounded-lg p-4">
+                                            <h4 className="font-medium text-blue mb-2">How this works:</h4>
+                                            <ul className="text-sm text-white/70 space-y-1 list-disc list-inside">
+                                                <li>Enter your current bank account balance</li>
+                                                <li>We'll compare it with your CashCat balance</li>
+                                                <li>If they don't match, we'll help you find the issue</li>
+                                                <li>You can edit transactions or add a correction</li>
+                                            </ul>
+                                        </div>
+                                    )}
                                 </div>
                             )}
 
@@ -603,7 +626,7 @@ export default function BankCompareModal({
                                     disabled={!bankBalance}
                                     className="w-full py-3 bg-green text-black font-medium rounded-lg hover:bg-green-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
-                                    Compare Balances
+                                    {postImport ? 'Set Balance' : 'Compare Balances'}
                                 </button>
                             )}
 

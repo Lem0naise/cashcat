@@ -4,8 +4,9 @@ import { createClient } from '@/app/utils/supabase';
 import { Auth } from '@supabase/auth-ui-react';
 import { ThemeSupa } from '@supabase/auth-ui-shared';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import posthog from 'posthog-js';
 
 export default function SignUpClient() {
   const router = useRouter();
@@ -101,11 +102,11 @@ export default function SignUpClient() {
   };
 
   const redirectTo = validateRedirectTo(searchParams.get('redirectTo'));
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
   const [redirectUrl, setRedirectUrl] = useState<string>('');
 
   useEffect(() => {
-    setRedirectUrl(`${window.location.origin}${redirectTo}`);
+    setRedirectUrl(`${window.location.origin}/auth/callback?next=${redirectTo}`);
   }, [redirectTo]);
 
   useEffect(() => {
@@ -121,7 +122,17 @@ export default function SignUpClient() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'SIGNED_IN' && session) {
-        if (session.user?.app_metadata.provider === 'email') {
+        if (session.user?.app_metadata.provider === 'email' || session.user?.app_metadata.provider === 'google') {
+          // Identify the user and capture sign-up event
+          posthog.identify(session.user.id, {
+            email: session.user.email,
+            name: session.user.user_metadata?.full_name || session.user.user_metadata?.name || session.user.email,
+            avatar: session.user.user_metadata?.avatar_url,
+            provider: session.user.app_metadata.provider,
+          });
+          posthog.capture('user_signed_up', {
+            provider: session.user.app_metadata.provider,
+          });
           router.push(redirectTo);
         }
       }
@@ -187,7 +198,7 @@ export default function SignUpClient() {
               },
             }}
             theme="dark"
-            providers={[]}
+            providers={['google']}
             redirectTo={redirectUrl}
             onlyThirdPartyProviders={false}
             view="sign_up"

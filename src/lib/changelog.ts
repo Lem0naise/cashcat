@@ -21,7 +21,121 @@ export const changelog: Major[] = [
     {
         version: "0",
         minors: [
+            {
+                version: "14",
+                patches: [
+                    {
+                        version: "0.14.3",
+                        date: "March 7, 2026",
+                        features: [
+                            "Added CashCat mascot!",
+                            "Added budget export functionality"
+                        ],
+                        bugfixes: [
+                            "Bento breakdown view improved"
+                        ]
+                    },
+                    {
+                        version: "0.14.2",
+                        date: "March 6, 2026",
+                        features: [
+                            "Added CashCat mascot!"
+                        ],
+                        bugfixes: [
+                            "Bento breakdown view improved"
+                        ]
+                    },
+                    {
+                        version: "0.14.1",
+                        date: "March 4, 2026",
+                        features: [
+                            "Vendor auto-categorisation",
+                            "Share modal for social media"
+                        ],
+                        bugfixes: [
+                            "Fixed bugs"
+                        ]
+                    },
+                    {
+                        version: "0.14.0",
+                        date: "March 1, 2026",
+                        features: [
+                            "Vendor name management",
+                            "Bulk editing of transactions",
+                            "Add vendor name normalisation"
+                        ],
+                        bugfixes: [
+                            "Fixed vendor mapping bugs"
+                        ]
+                    },
 
+                ]
+            },
+            {
+                version: "13",
+                patches: [
+                    {
+                        version: "0.13.1",
+                        date: "February 28, 2026",
+                        features: [
+                            "CSV import with auto-detection for major bank formats",
+                            "Custom vendor and category mappings saved for future imports",
+                            "Duplicate detection when importing overlapping date ranges",
+                        ],
+                        bugfixes: [
+                            "Fixed vendor mapping bugs",
+                            "Fix CSV import bug"
+                        ]
+                    },
+                    {
+                        version: "0.13.0",
+                        date: "February 26, 2026",
+                        features: [
+                            "CSV import with auto-detection for major bank formats",
+                            "Custom vendor and category mappings saved for future imports",
+                            "Duplicate detection when importing overlapping date ranges",
+                            "Money Flow (Sankey) diagram now embedded inline on the Stats page",
+                        ],
+                        bugfixes: [
+                            "Fixed a timezone bug in duplicate detection that could shift the fuzzy date window by one day for users outside UTC",
+                            "Fixed CSV amount parsing incorrectly treating values like 1,000,23 as European decimal format",
+                        ]
+                    }
+                ]
+            },
+            {
+                version: "12",
+                patches: [
+                    {
+                        version: "0.12.4",
+                        date: "February 25, 2026",
+                        features: [
+
+                        ],
+                        bugfixes: [
+                            "Redirecting for mobile Google login fixed."
+                        ]
+                    },
+                    {
+                        version: "0.12.1",
+                        date: "February 25, 2026",
+                        features: [
+                            "Added Google login",
+                            "Overhauled desktop transaction view",
+                        ],
+                        bugfixes: [
+                        ]
+                    },
+                    {
+                        version: "0.12.0",
+                        date: "February 24, 2026",
+                        features: [
+                            "Added Pro subscription!",
+                            "Added waitlist"
+                        ]
+                    }
+                ]
+            },
             {
                 version: "11",
                 patches: [

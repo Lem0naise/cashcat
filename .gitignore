@@ -74,9 +74,19 @@ android/.gradle/
 android/.idea/
 *.iml
 
+
+*AGENT.md
+
 # -----------------------------------
 # iOS (If you ever add it)
 # -----------------------------------
 ios/App/App.xcodeproj/project.xcworkspace/xcuserdata/
 ios/App/Pods/
 ios/.DS_Store
+.env.local
+
+
+posthog-setup-report.md
+*SKILL.md
+.claude/**/*.md
+
