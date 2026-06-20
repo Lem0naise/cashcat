@@ -10,6 +10,7 @@ enum SharedConstants {
         static let userId = "auth_user_id"
         static let supabaseUrl = "supabase_url"
         static let supabaseAnonKey = "supabase_anon_key"
+        static let pendingRoute = "pending_route"
     }
 
     static var sharedDefaults: UserDefaults? {

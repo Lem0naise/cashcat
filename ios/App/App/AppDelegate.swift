@@ -35,6 +35,19 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if let route = pendingRoute {
             tabBarController?.navigateWebView(to: route)
         }
+
+        if let defaults = SharedConstants.sharedDefaults,
+           let route = defaults.string(forKey: SharedConstants.Keys.pendingRoute) {
+            defaults.removeObject(forKey: SharedConstants.Keys.pendingRoute)
+            pendingRoute = route
+            pendingRouteRetryCount = 0
+            if let tbc = tabBarController {
+                tbc.navigateWebView(to: route)
+                pendingRoute = nil
+            } else {
+                schedulePendingRouteRetry()
+            }
+        }
     }
 
     func applicationWillTerminate(_ application: UIApplication) {

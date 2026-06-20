@@ -51,9 +51,17 @@ struct AssignmentEntity: AppEntity {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
+        let status: String
+        if available < 0 {
+            status = "\(AppIntentSupport.formatAmount(abs(available))) over"
+        } else if available == 0 {
+            status = "fully spent"
+        } else {
+            status = "\(AppIntentSupport.formatAmount(available)) left"
+        }
+        return DisplayRepresentation(
             title: "\(categoryName)",
-            subtitle: "\(month) • \(AppIntentSupport.formatAmount(available)) available"
+            subtitle: "\(status)"
         )
     }
 }
@@ -100,10 +108,17 @@ struct CategoryBudgetLeftEntity: AppEntity {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        let stateText = budgetLeft >= 0 ? "left" : "over"
+        let status: String
+        if isOverBudget {
+            status = "\(AppIntentSupport.formatAmount(abs(budgetLeft))) over budget"
+        } else if budgetLeft == 0 {
+            status = "fully spent"
+        } else {
+            status = "\(AppIntentSupport.formatAmount(budgetLeft)) left of \(AppIntentSupport.formatAmount(assigned))"
+        }
         return DisplayRepresentation(
             title: "\(categoryName)",
-            subtitle: "\(month) • \(AppIntentSupport.formatAmount(abs(budgetLeft))) \(stateText)"
+            subtitle: "\(status)"
         )
     }
 }
@@ -148,83 +163,68 @@ struct CategoryBudgetLeftEntityQuery: EntityQuery {
 }
 
 @available(iOS 16.0, *)
-struct ListGroupsIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Groups"
-    static var description = IntentDescription("Return all category group objects.")
+struct ListCategoryBudgetLeftIntent: AppIntent {
+    static var title: LocalizedStringResource = "Budget Left"
+    static var description = IntentDescription("Check how much budget remains for each category this month.")
     static var openAppWhenRun: Bool = false
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[GroupEntity]> {
-        let ctx = try await AppIntentSupport.requireContext()
+    @Parameter(title: "Month")
+    var month: Date?
 
-        let groups: [IntentGroupRow] = try await ctx.client.fetch("groups", query: [
-            URLQueryItem(name: "select", value: "id,name"),
-            URLQueryItem(name: "user_id", value: "eq.\(ctx.creds.userId)"),
-            URLQueryItem(name: "order", value: "name.asc"),
-        ])
+    @Parameter(title: "Category")
+    var category: CategoryEntity?
 
-        return .result(value: groups.map { GroupEntity(id: $0.id, name: $0.name) })
+    static var parameterSummary: some ParameterSummary {
+        Summary("Check budget remaining") {
+            \.$month
+            \.$category
+        }
     }
-}
 
-@available(iOS 16.0, *)
-struct ListCategoriesIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Categories"
-    static var description = IntentDescription("Return category objects, optionally filtered by group.")
-    static var openAppWhenRun: Bool = false
-
-    @Parameter(title: "Group")
-    var group: GroupEntity?
-
-    func perform() async throws -> some IntentResult & ReturnsValue<[CategoryEntity]> {
+    func perform() async throws -> some IntentResult & ReturnsValue<[CategoryBudgetLeftEntity]> & ProvidesDialog {
         let ctx = try await AppIntentSupport.requireContext()
 
-        var query: [URLQueryItem] = [
-            URLQueryItem(name: "select", value: "id,name,group"),
-            URLQueryItem(name: "user_id", value: "eq.\(ctx.creds.userId)"),
-            URLQueryItem(name: "order", value: "name.asc"),
-        ]
-        if let group {
-            query.append(URLQueryItem(name: "group", value: "eq.\(group.id)"))
+        let selectedMonth: String
+        if let month {
+            selectedMonth = AppIntentSupport.monthString(from: month)
+        } else {
+            selectedMonth = AppIntentSupport.currentMonthString()
         }
 
-        let categories: [IntentCategoryRow] = try await ctx.client.fetch("categories", query: query)
-        let entities = categories.map { CategoryEntity(id: $0.id, name: $0.name, groupId: $0.group) }
-        return .result(value: entities)
-    }
-}
-
-@available(iOS 16.0, *)
-struct ListAssignmentsIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Assignments"
-    static var description = IntentDescription("Return assignment objects for a month.")
-    static var openAppWhenRun: Bool = false
-
-    @Parameter(title: "Month (YYYY-MM)")
-    var month: String?
-
-    func perform() async throws -> some IntentResult & ReturnsValue<[AssignmentEntity]> {
-        let ctx = try await AppIntentSupport.requireContext()
-        let selectedMonth = AppIntentSupport.parseMonth(month) ?? AppIntentSupport.currentMonthString()
-        let entities = try await assignmentEntities(ctx: ctx, selectedMonth: selectedMonth)
-        return .result(value: entities)
-    }
-}
-
-@available(iOS 16.0, *)
-struct ListCategoryBudgetLeftIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Budget Left"
-    static var description = IntentDescription("Return remaining budget for each category in a month.")
-    static var openAppWhenRun: Bool = false
-
-    @Parameter(title: "Month (YYYY-MM)")
-    var month: String?
-
-    func perform() async throws -> some IntentResult & ReturnsValue<[CategoryBudgetLeftEntity]> {
-        let ctx = try await AppIntentSupport.requireContext()
-        let selectedMonth = AppIntentSupport.parseMonth(month) ?? AppIntentSupport.currentMonthString()
         let assignments = try await assignmentEntities(ctx: ctx, selectedMonth: selectedMonth)
-        let entities = categoryBudgetLeftEntities(from: assignments)
-        return .result(value: entities)
+        var entities = categoryBudgetLeftEntities(from: assignments)
+
+        if let category {
+            entities = entities.filter { $0.categoryId == category.id }
+        }
+
+        if entities.isEmpty {
+            return .result(value: [], dialog: "No budget data found for \(AppIntentSupport.friendlyMonthName(selectedMonth)).")
+        }
+
+        let monthName = AppIntentSupport.friendlyMonthName(selectedMonth)
+        let overBudget = entities.filter { $0.isOverBudget }
+        let totalLeft = entities.filter { !$0.isOverBudget }.reduce(0.0) { $0 + $1.budgetLeft }
+        let totalOver = overBudget.reduce(0.0) { $0 + abs($1.budgetLeft) }
+
+        var dialogParts: [String] = []
+
+        if let category, let entity = entities.first {
+            if entity.isOverBudget {
+                dialogParts.append("\(category.name) is \(AppIntentSupport.formatAmount(abs(entity.budgetLeft))) over budget in \(monthName).")
+            } else {
+                dialogParts.append("\(category.name) has \(AppIntentSupport.formatAmount(entity.budgetLeft)) left of \(AppIntentSupport.formatAmount(entity.assigned)) in \(monthName).")
+            }
+        } else {
+            dialogParts.append("Budget for \(monthName):")
+            dialogParts.append("\(AppIntentSupport.formatAmount(totalLeft)) still available across \(entities.count) categories.")
+            if !overBudget.isEmpty {
+                let overNames = overBudget.prefix(3).map(\.categoryName).joined(separator: ", ")
+                dialogParts.append("\(overBudget.count) over budget (\(AppIntentSupport.formatAmount(totalOver)) total): \(overNames)\(overBudget.count > 3 ? "…" : "").")
+            }
+        }
+
+        return .result(value: entities, dialog: IntentDialog(stringLiteral: dialogParts.joined(separator: " ")))
     }
 }
 

@@ -9,14 +9,10 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
     private var ignoreNextRouteSync = false
     private let nativeTabBar = UITabBar()
     private var tabBarBottomConstraint: NSLayoutConstraint!
-    private var webViewBottomConstraint: NSLayoutConstraint!
     private var isTabBarCollapsed = false
     private var messageHandlerRegistered = false
     private var tabBeforeAdd: UITabBarItem?
 
-    // Pill indicator for collapsed state
-    private let pillView = UIView()
-    private var pillBottomConstraint: NSLayoutConstraint!
 
     private enum Tab: Int {
         case budget = 0
@@ -77,7 +73,6 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
 
         setupBridgeVC()
         setupTabBar()
-        setupPill()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -120,7 +115,11 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         nativeTabBar.delegate = self
 
         let appearance = UITabBarAppearance()
-        appearance.configureWithDefaultBackground()
+        appearance.configureWithTransparentBackground()
+        appearance.backgroundColor = .clear
+        appearance.shadowColor = .clear
+        appearance.shadowImage = UIImage()
+        appearance.backgroundEffect = UIBlurEffect(style: .systemChromeMaterialDark)
         nativeTabBar.standardAppearance = appearance
         if #available(iOS 15.0, *) {
             nativeTabBar.scrollEdgeAppearance = appearance
@@ -130,7 +129,6 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         view.addSubview(nativeTabBar)
 
         tabBarBottomConstraint = nativeTabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: nativeTabBar.topAnchor)
 
         NSLayoutConstraint.activate([
             nativeTabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -140,34 +138,10 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
             bridgeVC.view.topAnchor.constraint(equalTo: view.topAnchor),
             bridgeVC.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bridgeVC.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webViewBottomConstraint,
+            bridgeVC.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
     }
 
-    private func setupPill() {
-        pillView.backgroundColor = UIColor.white.withAlphaComponent(0.3)
-        pillView.layer.cornerRadius = 2.5
-        pillView.translatesAutoresizingMaskIntoConstraints = false
-        pillView.alpha = 0
-        pillView.isUserInteractionEnabled = true
-        view.addSubview(pillView)
-
-        let tap = UITapGestureRecognizer(target: self, action: #selector(pillTapped))
-        pillView.addGestureRecognizer(tap)
-
-        pillBottomConstraint = pillView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6)
-
-        NSLayoutConstraint.activate([
-            pillView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            pillView.widthAnchor.constraint(equalToConstant: 36),
-            pillView.heightAnchor.constraint(equalToConstant: 5),
-            pillBottomConstraint,
-        ])
-    }
-
-    @objc private func pillTapped() {
-        expandTabBar()
-    }
 
     // MARK: - Web View Bridge Setup
 
@@ -187,9 +161,9 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
             let script = WKUserScript(
                 source: """
                 (function() {
-                    // Hide web navbar and remove body safe-area padding (native layout handles it)
+                    // Hide web navbar; add bottom padding so content isn't hidden behind floating tab bar
                     var s = document.createElement('style');
-                    s.textContent = '.iphone-padding-container { display: none !important; } .iphone-padding { padding-bottom: 0 !important; } body { padding-bottom: 0 !important; }';
+                    s.textContent = '.iphone-padding-container { display: none !important; } .iphone-padding { padding-bottom: 0 !important; } body { padding-bottom: calc(64px + env(safe-area-inset-bottom)) !important; }';
                     document.head.appendChild(s);
 
                     // Bridge modal events to native
@@ -285,13 +259,8 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
 
         let tabBarHeight = nativeTabBar.bounds.height
         tabBarBottomConstraint.constant = tabBarHeight + view.safeAreaInsets.bottom
-        webViewBottomConstraint.isActive = false
-        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
-        webViewBottomConstraint.isActive = true
 
         UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .curveEaseInOut) {
-            self.nativeTabBar.alpha = 0
-            self.pillView.alpha = 1
             self.view.layoutIfNeeded()
         }
     }
@@ -301,13 +270,8 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         isTabBarCollapsed = false
 
         tabBarBottomConstraint.constant = 0
-        webViewBottomConstraint.isActive = false
-        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: nativeTabBar.topAnchor)
-        webViewBottomConstraint.isActive = true
 
         UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .curveEaseInOut) {
-            self.nativeTabBar.alpha = 1
-            self.pillView.alpha = 0
             self.view.layoutIfNeeded()
         }
 

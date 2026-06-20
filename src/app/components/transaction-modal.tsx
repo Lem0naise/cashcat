@@ -543,7 +543,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="flex flex-col h-[calc(100dvh-4rem)] md:h-auto iphone-padding">
+                <form onSubmit={handleSubmit} className="flex flex-col h-[calc(100dvh-env(safe-area-inset-top)-4rem-env(safe-area-inset-bottom))] md:h-auto iphone-padding">
                     <div className="flex-1 space-y-4 overflow-y-auto p-4 md:p-0">
                         {mode === 'transaction' ? (
                             // TRANSACTION MODE

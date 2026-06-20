@@ -53,11 +53,7 @@ enum AppIntentSupport {
     }
 
     static func todayString() -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: Date())
+        formatDay(Date())
     }
 
     static func currentMonthString() -> String {
@@ -84,6 +80,36 @@ enum AppIntentSupport {
         return formatter.string(from: value)
     }
 
+    static func friendlyDate(_ value: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(value) {
+            return "today"
+        } else if calendar.isDateInYesterday(value) {
+            return "yesterday"
+        } else if calendar.isDateInTomorrow(value) {
+            return "tomorrow"
+        } else {
+            let formatter = DateFormatter()
+            formatter.timeZone = TimeZone.current
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .none
+            return formatter.string(from: value)
+        }
+    }
+
+    static func friendlyMonthName(_ monthString: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM"
+        guard let date = formatter.date(from: monthString) else { return monthString }
+
+        let outputFormatter = DateFormatter()
+        outputFormatter.timeZone = TimeZone.current
+        outputFormatter.dateFormat = "MMMM yyyy"
+        return outputFormatter.string(from: date)
+    }
+
     static func clampLimit(_ value: Int) -> Int {
         min(max(value, 1), 100)
     }
@@ -96,6 +122,14 @@ enum AppIntentSupport {
         let range = NSRange(location: 0, length: raw.utf16.count)
         guard regex?.firstMatch(in: raw, options: [], range: range) != nil else { return nil }
         return raw
+    }
+
+    static func monthString(from date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM"
+        return formatter.string(from: date)
     }
 
     static func mapTransactionEntities(
@@ -364,9 +398,12 @@ struct TransactionEntity: AppEntity {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
+        let friendlyDate = AppIntentSupport.friendlyDate(date)
+        let formattedAmount = AppIntentSupport.formatAmount(abs(amount))
+        let prefix = type == "income" ? "+" : ""
+        return DisplayRepresentation(
             title: "\(transactionDescription)",
-            subtitle: "\(AppIntentSupport.formatDay(date)) • \(AppIntentSupport.formatAmount(amount))"
+            subtitle: "\(friendlyDate) • \(prefix)\(formattedAmount)\(categoryName.map { " • \($0)" } ?? "")"
         )
     }
 }
@@ -471,9 +508,10 @@ struct TransferEntity: AppEntity {
     }
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(
-            title: "\(fromAccountName) -> \(toAccountName)",
-            subtitle: "\(AppIntentSupport.formatDay(date)) • \(AppIntentSupport.formatAmount(amount))"
+        let friendlyDate = AppIntentSupport.friendlyDate(date)
+        return DisplayRepresentation(
+            title: "\(fromAccountName) → \(toAccountName)",
+            subtitle: "\(friendlyDate) • \(AppIntentSupport.formatAmount(amount))"
         )
     }
 }
@@ -525,24 +563,22 @@ enum TransactionTypeFilter: String, AppEnum {
     case all
     case payment
     case income
-    case starting
 
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Transaction Type")
     static var caseDisplayRepresentations: [TransactionTypeFilter: DisplayRepresentation] = [
         .all: "All",
         .payment: "Payments",
         .income: "Income",
-        .starting: "Starting Balance",
     ]
 }
 
 @available(iOS 16.0, *)
 struct ListAccountsIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Accounts"
-    static var description = IntentDescription("Return your CashCat account objects and balances.")
+    static var title: LocalizedStringResource = "Account Balances"
+    static var description = IntentDescription("See all your CashCat account balances.")
     static var openAppWhenRun: Bool = false
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[AccountEntity]> {
+    func perform() async throws -> some IntentResult & ReturnsValue<[AccountEntity]> & ProvidesDialog {
         let ctx = try await AppIntentSupport.requireContext()
 
         let fetchedAccounts: [IntentAccountRow] = try await ctx.client.fetch("accounts", query: [
@@ -553,7 +589,7 @@ struct ListAccountsIntent: AppIntent {
         let accounts = fetchedAccounts.filter { $0.is_active != false }
 
         if accounts.isEmpty {
-            return .result(value: [])
+            return .result(value: [], dialog: "You don't have any accounts set up yet.")
         }
 
         let transactions: [IntentTransactionRow] = try await ctx.client.fetch("transactions", query: [
@@ -588,21 +624,23 @@ struct ListAccountsIntent: AppIntent {
             )
         }
 
-        return .result(value: entities)
+        let total = entities.compactMap(\.balance).reduce(0, +)
+        let lines = entities.map { "\($0.name): \(AppIntentSupport.formatAmount($0.balance ?? 0))" }
+        let summary = lines.joined(separator: "\n")
+        let dialog = IntentDialog("\(summary)\n\nTotal: \(AppIntentSupport.formatAmount(total))")
+
+        return .result(value: entities, dialog: dialog)
     }
 }
 
 @available(iOS 16.0, *)
 struct ListTransactionsIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Transactions"
-    static var description = IntentDescription("Return transaction objects that can be chained in Shortcuts.")
+    static var title: LocalizedStringResource = "Recent Transactions"
+    static var description = IntentDescription("See your recent transactions, optionally filtered.")
     static var openAppWhenRun: Bool = false
 
-    @Parameter(title: "Limit", default: 10)
+    @Parameter(title: "Number of Transactions", default: 10)
     var limit: Int
-
-    @Parameter(title: "Offset", default: 0)
-    var offset: Int
 
     @Parameter(title: "Type", default: .all)
     var type: TransactionTypeFilter
@@ -613,18 +651,27 @@ struct ListTransactionsIntent: AppIntent {
     @Parameter(title: "Category")
     var category: CategoryEntity?
 
-    func perform() async throws -> some IntentResult & ReturnsValue<[TransactionEntity]> {
+    @Parameter(title: "Since Date")
+    var sinceDate: Date?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Show \(\.$limit) recent \(\.$type)") {
+            \.$account
+            \.$category
+            \.$sinceDate
+        }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<[TransactionEntity]> & ProvidesDialog {
         let ctx = try await AppIntentSupport.requireContext()
 
         let safeLimit = AppIntentSupport.clampLimit(limit)
-        let safeOffset = max(offset, 0)
 
         var query: [URLQueryItem] = [
             URLQueryItem(name: "select", value: "id,amount,date,description,category_id,account_id,type"),
             URLQueryItem(name: "user_id", value: "eq.\(ctx.creds.userId)"),
             URLQueryItem(name: "order", value: "date.desc"),
             URLQueryItem(name: "order", value: "created_at.desc"),
-            URLQueryItem(name: "offset", value: "\(safeOffset)"),
             URLQueryItem(name: "limit", value: "\(safeLimit)"),
         ]
         if type != .all {
@@ -636,11 +683,15 @@ struct ListTransactionsIntent: AppIntent {
         if let category {
             query.append(URLQueryItem(name: "category_id", value: "eq.\(category.id)"))
         }
+        if let sinceDate {
+            let sinceDateStr = AppIntentSupport.formatDay(sinceDate)
+            query.append(URLQueryItem(name: "date", value: "gte.\(sinceDateStr)"))
+        }
 
         let rows: [IntentTransactionRow] = try await ctx.client.fetch("transactions", query: query)
 
         if rows.isEmpty {
-            return .result(value: [])
+            return .result(value: [], dialog: "No transactions found.")
         }
 
         let accounts: [IntentAccountRow] = try await ctx.client.fetch("accounts", query: [
@@ -656,47 +707,18 @@ struct ListTransactionsIntent: AppIntent {
         let categoryNames = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.name) })
 
         let entities = AppIntentSupport.mapTransactionEntities(rows, accountNames: accountNames, categoryNames: categoryNames)
-        return .result(value: entities)
-    }
-}
 
-@available(iOS 16.0, *)
-struct ListTransfersIntent: AppIntent {
-    static var title: LocalizedStringResource = "List Transfers"
-    static var description = IntentDescription("Return transfer objects that can be chained in Shortcuts.")
-    static var openAppWhenRun: Bool = false
+        let totalSpent = entities.filter { $0.type == "payment" }.reduce(0.0) { $0 + abs($1.amount) }
+        let totalIncome = entities.filter { $0.type == "income" }.reduce(0.0) { $0 + $1.amount }
 
-    @Parameter(title: "Limit", default: 10)
-    var limit: Int
-
-    @Parameter(title: "Offset", default: 0)
-    var offset: Int
-
-    func perform() async throws -> some IntentResult & ReturnsValue<[TransferEntity]> {
-        let ctx = try await AppIntentSupport.requireContext()
-
-        let safeLimit = AppIntentSupport.clampLimit(limit)
-        let safeOffset = max(offset, 0)
-
-        let rows: [IntentTransferRow] = try await ctx.client.fetch("transfers", query: [
-            URLQueryItem(name: "select", value: "id,from_account_id,to_account_id,amount,date,description"),
-            URLQueryItem(name: "user_id", value: "eq.\(ctx.creds.userId)"),
-            URLQueryItem(name: "order", value: "date.desc"),
-            URLQueryItem(name: "offset", value: "\(safeOffset)"),
-            URLQueryItem(name: "limit", value: "\(safeLimit)"),
-        ])
-
-        if rows.isEmpty {
-            return .result(value: [])
+        var dialogParts: [String] = ["Found \(entities.count) transaction\(entities.count == 1 ? "" : "s")."]
+        if totalSpent > 0 {
+            dialogParts.append("Spent: \(AppIntentSupport.formatAmount(totalSpent)).")
+        }
+        if totalIncome > 0 {
+            dialogParts.append("Earned: \(AppIntentSupport.formatAmount(totalIncome)).")
         }
 
-        let accounts: [IntentAccountRow] = try await ctx.client.fetch("accounts", query: [
-            URLQueryItem(name: "select", value: "id,name,type,is_default,is_active"),
-            URLQueryItem(name: "user_id", value: "eq.\(ctx.creds.userId)"),
-        ])
-        let accountNames = Dictionary(uniqueKeysWithValues: accounts.map { ($0.id, $0.name) })
-
-        let entities = AppIntentSupport.mapTransferEntities(rows, accountNames: accountNames)
-        return .result(value: entities)
+        return .result(value: entities, dialog: IntentDialog(stringLiteral: dialogParts.joined(separator: " ")))
     }
 }
