@@ -110,7 +110,6 @@ export default function MascotMessage() {
             <div className="flex-1 ">
                 <h3 className="text-white font-bold text-sm flex items-center gap-2 text-left md:text-center">
                     {message}
-                    <span className="text-xl md:text-base" style={{ fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, sans-serif' }}>🐾</span>
                 </h3>
                 <p className="text-white/60 text-xs mt-0.5 text-left md:text-center">
                     You've budgeted for <span className="text-green font-bold">{streak}</span> days.
