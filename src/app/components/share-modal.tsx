@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import { toPng } from 'html-to-image';
 import { format } from 'date-fns';
 import { formatCurrency } from './charts/utils';
@@ -412,6 +412,12 @@ export default function ShareModal({ isOpen, onClose, transactions, categories, 
 
     const isNative = Capacitor.isNativePlatform();
 
+    useEffect(() => {
+        if (!isNative) return;
+        const eventName = isOpen ? 'cashcat:modal-open' : 'cashcat:modal-close';
+        window.dispatchEvent(new CustomEvent(eventName));
+    }, [isOpen, isNative]);
+
     const capture = useCallback(async () => {
         if (!cardRef.current) return;
         setIsCapturing(true);
@@ -487,7 +493,7 @@ export default function ShareModal({ isOpen, onClose, transactions, categories, 
                     </button>
                 </div>
 
-                <div className="p-5 space-y-5 overflow-y-auto max-h-[85dvh]">
+                <div className="p-5 space-y-5 overflow-y-auto max-h-[80dvh]">
 
                     {/* Chart picker */}
                     <div>

@@ -229,7 +229,7 @@ export default function MoneyInput({
                 >
                     <div
                         className="bg-black border-t border-white/[.15] p-3 rounded-t-xl"
-                        style={{ position: 'fixed', bottom: 'calc(49px + env(safe-area-inset-bottom))', left: 0, right: 0 }}
+                        style={{ position: 'fixed', bottom: 0, left: 0, right: 0 }}
                     >
                         {/* Display */}
                         <div className="bg-white/[.05] rounded-lg p-3 mb-3">

@@ -43,8 +43,8 @@ export default function Transactions() {
     const router = useRouter();
 
     // TanStack Query Hooks
-    const { data: allTransactions = [], isLoading: loadingTransactions, refetch: refetchTransactions } = useTransactions();
-    const { data: allTransfers = [], isLoading: loadingTransfers, refetch: refetchTransfers } = useTransfers();
+    const { data: allTransactions = [], isLoading: loadingTransactions, isFetching: fetchingTransactions, refetch: refetchTransactions } = useTransactions();
+    const { data: allTransfers = [], isLoading: loadingTransfers, isFetching: fetchingTransfers, refetch: refetchTransfers } = useTransfers();
 
     // Client-side pagination state
     const [visibleCount, setVisibleCount] = useState(50);
@@ -101,6 +101,7 @@ export default function Transactions() {
     };
 
     const loading = loadingTransactions || loadingTransfers;
+    const fetching = fetchingTransactions || fetchingTransfers;
     const { syncAll, isSyncing } = useSyncAll();
     const { openMenu, Portal: contextMenuPortal } = useContextMenu();
 
@@ -653,10 +654,10 @@ export default function Transactions() {
                 <MobileNav />
 
                 {/* Mobile top bar */}
-                <div className="md:hidden flex items-center justify-between mb-0 sticky pt-8 pb-2 top-0 bg-background z-31 px-4 border-b border-white/[.2] min-w-screen">
+                <div className="md:hidden flex items-center justify-between mb-0 sticky pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 top-0 bg-background z-31 px-4 border-b border-white/[.2] min-w-screen">
                     <div className="flex items-center gap-3">
                         {showMobileSearch ? (
-                            <div className="absolute inset-x-0 top-0 bg-background pt-8 pb-2 px-8 border-b border-white/[.2] z-40 animate-[slideIn_0.2s_ease-out]">
+                            <div className="absolute inset-x-0 top-0 bg-background pt-[calc(env(safe-area-inset-top)+0.5rem)] pb-2 px-8 border-b border-white/[.2] z-40 animate-[slideIn_0.2s_ease-out]">
                                 <div className="flex items-center gap-2">
                                     <button
                                         onClick={() => { setSearchQuery(''), setShowMobileSearch(false) }}
@@ -820,6 +821,13 @@ export default function Transactions() {
                         </div>
                     </div>
                 </div>
+
+                {/* Fetching indicator */}
+                {fetching && !loading && (
+                    <div className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-green/20 overflow-hidden md:hidden">
+                        <div className="h-full w-1/3 bg-green animate-[shimmer_1s_ease-in-out_infinite]" />
+                    </div>
+                )}
 
                 {/*Main*/}
                 <main className="pt-0 md:pt-12 pb-24 md:pb-6 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
@@ -1026,9 +1034,10 @@ export default function Transactions() {
                         })()}
 
 
-                        {loading && transactions.length === 0 && transfers.length === 0 ? (
-                            <div className="flex justify-center items-center min-h-[200px]">
+                        {(loading || fetching) && transactions.length === 0 && transfers.length === 0 ? (
+                            <div className="flex flex-col justify-center items-center min-h-[200px] gap-3">
                                 <div className="w-6 h-6 border-2 border-green border-t-transparent rounded-full animate-spin" />
+                                <p className="text-white/40 text-sm">Loading transactions...</p>
                             </div>
                         ) : filteredTransactions.length === 0 && searchQuery ? (
                             <div className="text-center text-white/60 mt-20">

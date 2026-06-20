@@ -9,9 +9,14 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
     private var ignoreNextRouteSync = false
     private let nativeTabBar = UITabBar()
     private var tabBarBottomConstraint: NSLayoutConstraint!
+    private var webViewBottomConstraint: NSLayoutConstraint!
     private var isTabBarCollapsed = false
     private var messageHandlerRegistered = false
     private var tabBeforeAdd: UITabBarItem?
+
+    // Pill indicator for collapsed state
+    private let pillView = UIView()
+    private var pillBottomConstraint: NSLayoutConstraint!
 
     private enum Tab: Int {
         case budget = 0
@@ -72,6 +77,7 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
 
         setupBridgeVC()
         setupTabBar()
+        setupPill()
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -124,6 +130,7 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         view.addSubview(nativeTabBar)
 
         tabBarBottomConstraint = nativeTabBar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: nativeTabBar.topAnchor)
 
         NSLayoutConstraint.activate([
             nativeTabBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -133,8 +140,33 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
             bridgeVC.view.topAnchor.constraint(equalTo: view.topAnchor),
             bridgeVC.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             bridgeVC.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            bridgeVC.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            webViewBottomConstraint,
         ])
+    }
+
+    private func setupPill() {
+        pillView.backgroundColor = UIColor.white.withAlphaComponent(0.3)
+        pillView.layer.cornerRadius = 2.5
+        pillView.translatesAutoresizingMaskIntoConstraints = false
+        pillView.alpha = 0
+        pillView.isUserInteractionEnabled = true
+        view.addSubview(pillView)
+
+        let tap = UITapGestureRecognizer(target: self, action: #selector(pillTapped))
+        pillView.addGestureRecognizer(tap)
+
+        pillBottomConstraint = pillView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -6)
+
+        NSLayoutConstraint.activate([
+            pillView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            pillView.widthAnchor.constraint(equalToConstant: 36),
+            pillView.heightAnchor.constraint(equalToConstant: 5),
+            pillBottomConstraint,
+        ])
+    }
+
+    @objc private func pillTapped() {
+        expandTabBar()
     }
 
     // MARK: - Web View Bridge Setup
@@ -150,17 +182,14 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         if !messageHandlerRegistered {
             messageHandlerRegistered = true
 
-            // Register native message handler
             webView.configuration.userContentController.add(self, name: "tabBarCollapse")
 
-            // Inject a WKUserScript that runs at document end on EVERY page load.
-            // This guarantees the event bridge exists regardless of timing.
             let script = WKUserScript(
                 source: """
                 (function() {
-                    // Hide web navbar and fix layout for native tab bar
+                    // Hide web navbar and remove body safe-area padding (native layout handles it)
                     var s = document.createElement('style');
-                    s.textContent = '.iphone-padding-container { display: none !important; } .iphone-padding { padding-bottom: 0 !important; }';
+                    s.textContent = '.iphone-padding-container { display: none !important; } .iphone-padding { padding-bottom: 0 !important; } body { padding-bottom: 0 !important; }';
                     document.head.appendChild(s);
 
                     // Bridge modal events to native
@@ -170,6 +199,52 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
                     window.addEventListener('cashcat:modal-close', function() {
                         window.webkit.messageHandlers.tabBarCollapse.postMessage('expand');
                     });
+
+                    // Auto-detect modals via MutationObserver
+                    var modalCount = 0;
+                    function checkModals() {
+                        var modals = document.querySelectorAll('[class*="fixed"][class*="inset-0"][class*="z-[1"]');
+                        var count = modals.length;
+                        if (count > 0 && modalCount === 0) {
+                            window.webkit.messageHandlers.tabBarCollapse.postMessage('collapse');
+                        } else if (count === 0 && modalCount > 0) {
+                            window.webkit.messageHandlers.tabBarCollapse.postMessage('expand');
+                        }
+                        modalCount = count;
+                    }
+                    var observer = new MutationObserver(checkModals);
+                    observer.observe(document.body, { childList: true, subtree: true });
+
+                    // Bridge scroll events for auto-collapse
+                    var lastY = 0;
+                    var scrollDelta = 0;
+                    var THRESHOLD = 60;
+                    window.addEventListener('scroll', function() {
+                        if (modalCount > 0) return;
+                        var y = window.scrollY;
+                        // Always expand when at top
+                        if (y <= 10) {
+                            window.webkit.messageHandlers.tabBarCollapse.postMessage('expand');
+                            scrollDelta = 0;
+                            lastY = y;
+                            return;
+                        }
+                        var delta = y - lastY;
+                        lastY = y;
+                        if (delta > 0) {
+                            scrollDelta += delta;
+                            if (scrollDelta > THRESHOLD) {
+                                window.webkit.messageHandlers.tabBarCollapse.postMessage('collapse');
+                                scrollDelta = 0;
+                            }
+                        } else {
+                            scrollDelta += delta;
+                            if (scrollDelta < -THRESHOLD) {
+                                window.webkit.messageHandlers.tabBarCollapse.postMessage('expand');
+                                scrollDelta = 0;
+                            }
+                        }
+                    }, { passive: true });
                 })();
                 """,
                 injectionTime: .atDocumentEnd,
@@ -185,11 +260,9 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
 
     func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
         if item.tag == 999 {
-            // "Add" is an action — remember current tab and keep it selected
             tabBeforeAdd = nativeTabBar.selectedItem
             ignoreNextRouteSync = true
             navigateWebView(to: "/budget/transactions?showModal=true")
-            // Restore the visual selection immediately
             nativeTabBar.selectedItem = tabBeforeAdd
             return
         }
@@ -210,10 +283,15 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         guard !isTabBarCollapsed else { return }
         isTabBarCollapsed = true
 
-        let tabBarHeight = nativeTabBar.bounds.height + view.safeAreaInsets.bottom
-        tabBarBottomConstraint.constant = tabBarHeight
+        let tabBarHeight = nativeTabBar.bounds.height
+        tabBarBottomConstraint.constant = tabBarHeight + view.safeAreaInsets.bottom
+        webViewBottomConstraint.isActive = false
+        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+        webViewBottomConstraint.isActive = true
 
         UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .curveEaseInOut) {
+            self.nativeTabBar.alpha = 0
+            self.pillView.alpha = 1
             self.view.layoutIfNeeded()
         }
     }
@@ -223,12 +301,16 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         isTabBarCollapsed = false
 
         tabBarBottomConstraint.constant = 0
+        webViewBottomConstraint.isActive = false
+        webViewBottomConstraint = bridgeVC.view.bottomAnchor.constraint(equalTo: nativeTabBar.topAnchor)
+        webViewBottomConstraint.isActive = true
 
         UIView.animate(withDuration: 0.35, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0, options: .curveEaseInOut) {
+            self.nativeTabBar.alpha = 1
+            self.pillView.alpha = 0
             self.view.layoutIfNeeded()
         }
 
-        // If "Add" was used, navigate back to the original page
         if let savedTab = tabBeforeAdd, let tab = Tab(rawValue: savedTab.tag) {
             tabBeforeAdd = nil
             ignoreNextRouteSync = true
@@ -294,6 +376,7 @@ class CashCatTabBarController: UIViewController, UITabBarDelegate, WKScriptMessa
         if let item = nativeTabBar.items?.first(where: { $0.tag == tab.rawValue }) {
             if nativeTabBar.selectedItem !== item {
                 nativeTabBar.selectedItem = item
+                expandTabBar()
             }
         }
     }
