@@ -219,8 +219,8 @@ export default function MoneyInput({
                     style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, fontFamily: 'var(--font-suse' }}
                 >
                     <div
-                        className="iphone-padding bg-black border-t border-white/[.15] p-3 rounded-t-xl"
-                        style={{ position: 'fixed', bottom: 0, left: 0, right: 0 }}
+                        className="bg-black border-t border-white/[.15] p-3 rounded-t-xl"
+                        style={{ position: 'fixed', bottom: 'calc(49px + env(safe-area-inset-bottom))', left: 0, right: 0 }}
                     >
                         {/* Display */}
                         <div className="bg-white/[.05] rounded-lg p-3 mb-3">

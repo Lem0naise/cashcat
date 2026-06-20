@@ -324,11 +324,12 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
     }, [isOpen]);
 
     // Notify native layer to collapse/expand tab bar
-    useEffect(() => {
-        if (!Capacitor.isNativePlatform()) return;
-        const eventName = isOpen ? 'cashcat:modal-open' : 'cashcat:modal-close';
-        window.dispatchEvent(new CustomEvent(eventName));
-    }, [isOpen]);
+    // Keep tab bar visible - keyboard will position above it
+    // useEffect(() => {
+    //     if (!Capacitor.isNativePlatform()) return;
+    //     const eventName = isOpen ? 'cashcat:modal-open' : 'cashcat:modal-close';
+    //     window.dispatchEvent(new CustomEvent(eventName));
+    // }, [isOpen]);
 
     if (!isOpen) return null;
 
