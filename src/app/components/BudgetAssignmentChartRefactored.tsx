@@ -196,10 +196,6 @@ export default function BudgetAssignmentChart({
 
     // Create filtered volume data by re-processing the same time periods 
     // but only including transactions that match our filters
-    console.log('Creating filtered volume data with filters:', { selectedGroups, selectedCategories });
-    console.log('Filtered transactions count:', filteredTransactions.length);
-    console.log('Original volume points count:', chartData.volumePoints.length);
-
     // Process each time period using the filtered transactions
     const filteredVolumePoints = chartData.volumePoints.map(originalPoint => {
       // Create a category map for quick lookups
@@ -219,8 +215,6 @@ export default function BudgetAssignmentChart({
           return false;
         }
       });
-
-      console.log(`Period ${originalPoint.x}: found ${periodTransactions.length} filtered transactions`);
 
       let income = 0;
       let spending = 0;
@@ -261,11 +255,10 @@ export default function BudgetAssignmentChart({
         vendors: affectedVendors
       };
 
-      console.log(`Period ${originalPoint.x} result:`, result);
       return result;
     });
 
-    console.log('Final filtered volume points:', filteredVolumePoints);
+
     return filteredVolumePoints;
   }, [chartData.volumePoints, hasActiveFilters, filteredTransactions, categories, selectedGroups, selectedCategories]);
 

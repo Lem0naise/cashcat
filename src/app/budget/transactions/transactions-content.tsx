@@ -1,7 +1,7 @@
 'use client';
 import Image from "next/image";
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import toast, { Toaster } from 'react-hot-toast';
 import MobileNav from "../../components/mobileNav";
 import Navbar from "../../components/navbar";
@@ -188,7 +188,7 @@ export default function Transactions() {
     }
 
     // Filter transfers based on search query and selected account
-    const filteredTransfers = transfers.filter(transfer => {
+    const filteredTransfers = useMemo(() => transfers.filter(transfer => {
         // Account filter
         if (selectedAccountId && transfer.from_account_id !== selectedAccountId && transfer.to_account_id !== selectedAccountId) {
             return false;
@@ -217,10 +217,10 @@ export default function Transactions() {
             date.toLowerCase().includes(query) ||
             'transfer'.includes(query)
         );
-    });
+    }), [transfers, selectedAccountId, searchQuery]);
 
     // Filter transactions based on search query and selected account
-    const filteredTransactions = transactions.filter(transaction => {
+    const filteredTransactions = useMemo(() => transactions.filter(transaction => {
         // Account filter
         if (selectedAccountId && transaction.account_id !== selectedAccountId) {
             return false;
@@ -251,7 +251,7 @@ export default function Transactions() {
             amount.includes(query) ||
             date.toLowerCase().includes(query)
         );
-    });
+    }), [transactions, selectedAccountId, searchQuery]);
 
     // Focus mobile search input when shown
     useEffect(() => {
@@ -413,7 +413,6 @@ export default function Transactions() {
 
     // Calculate total balance including transfers (when viewing specific account)
     const calculateTotalBalance = (txs: TransactionWithDetails[], tfrs: TransferWithAccounts[], accountId: string | null) => {
-        console.log('DEBUG: Number of transactions in transactions page:', txs.length);
         const transactionTotal = txs.reduce((total, transaction) => total + transaction.amount, 0);
 
         // If viewing all accounts, transfers cancel out (don't include them)
@@ -556,6 +555,21 @@ export default function Transactions() {
         return sortedMonthGroups;
     };
 
+    const visibleTransactions = useMemo(
+        () => filteredTransactions.slice(0, visibleCount),
+        [filteredTransactions, visibleCount]
+    );
+
+    const groupedMonths = useMemo(
+        () => groupTransactionsByMonth(visibleTransactions, filteredTransfers, selectedAccountId),
+        [visibleTransactions, filteredTransfers, selectedAccountId]
+    );
+
+    const totalBalance = useMemo(
+        () => calculateTotalBalance(filteredTransactions, filteredTransfers, selectedAccountId),
+        [filteredTransactions, filteredTransfers, selectedAccountId]
+    );
+
     return (
         <ProtectedRoute>
             {contextMenuPortal}
@@ -592,22 +606,26 @@ export default function Transactions() {
             )}
 
             <TransactionModalWrapper setShowModal={setShowModal} />
-            <ExportModal
-                isOpen={showExportModal}
-                onClose={() => setShowExportModal(false)}
-                transactions={transactions}
-            />
-            <ImportModal
-                isOpen={showImportModal}
-                onClose={() => setShowImportModal(false)}
-                onImportComplete={(importedAccountIds) => {
-                    refetch();
-                    if (importedAccountIds && importedAccountIds.length > 0) {
-                        setPostImportAccountId(importedAccountIds[0]);
-                        setShowPostImportReconcile(true);
-                    }
-                }}
-            />
+            {showExportModal && (
+                <ExportModal
+                    isOpen={showExportModal}
+                    onClose={() => setShowExportModal(false)}
+                    transactions={transactions}
+                />
+            )}
+            {showImportModal && (
+                <ImportModal
+                    isOpen={showImportModal}
+                    onClose={() => setShowImportModal(false)}
+                    onImportComplete={(importedAccountIds) => {
+                        refetch();
+                        if (importedAccountIds && importedAccountIds.length > 0) {
+                            setPostImportAccountId(importedAccountIds[0]);
+                            setShowPostImportReconcile(true);
+                        }
+                    }}
+                />
+            )}
             {/* Pro Gate Overlay for import/export limits */}
             {showProGate && (
                 <div
@@ -991,8 +1009,8 @@ export default function Transactions() {
                                     Compare with bank →
                                 </button>
                             </div>
-                            <span className={`text-2xl font-bold tabular-nums ${calculateTotalBalance(filteredTransactions, filteredTransfers, selectedAccountId) < 0 ? 'text-reddy' : 'text-green'}`}>
-                                {formatAmount(calculateTotalBalance(filteredTransactions, filteredTransfers, selectedAccountId))}
+                            <span className={`text-2xl font-bold tabular-nums ${totalBalance < 0 ? 'text-reddy' : 'text-green'}`}>
+                                {formatAmount(totalBalance)}
                             </span>
                         </div>
 
@@ -1065,7 +1083,7 @@ export default function Transactions() {
                             </div>
                         ) : (
                             <div className="space-y-8">
-                                {groupTransactionsByMonth(filteredTransactions.slice(0, visibleCount), filteredTransfers, selectedAccountId).map(monthGroup => (
+                                {groupedMonths.map(monthGroup => (
                                     <div key={monthGroup.monthKey} className={`space-y-4 ${monthGroup.monthKey === 'starting-balance' ? 'mt-8 pt-8 border-t border-white/[.15]' : ''}`}>
                                         {/* Month Header */}
                                         <div className="flex justify-between items-center sticky top-20 md:top-[8.5rem] bg-background z-28 md:pb-1">
@@ -1269,56 +1287,68 @@ export default function Transactions() {
                     </div>
                 </main>
 
-                <TransactionModal
-                    transaction={modalTransaction}
-                    transfer={modalTransfer}
-                    isOpen={showModal}
-                    onClose={closeModalFunc}
-                    onSubmit={modalTransaction ? handleUpdateSubmit : handleSubmit}
-                    onDelete={handleDelete}
-                    onSubmitTransfer={handleTransferSubmit}
-                    onUpdateTransfer={handleTransferUpdate}
-                    onDeleteTransfer={handleTransferDelete}
-                />
+                {showModal && (
+                    <TransactionModal
+                        transaction={modalTransaction}
+                        transfer={modalTransfer}
+                        isOpen={showModal}
+                        onClose={closeModalFunc}
+                        onSubmit={modalTransaction ? handleUpdateSubmit : handleSubmit}
+                        onDelete={handleDelete}
+                        onSubmitTransfer={handleTransferSubmit}
+                        onUpdateTransfer={handleTransferUpdate}
+                        onDeleteTransfer={handleTransferDelete}
+                    />
+                )}
 
-                <BankCompareModal
-                    bankAccountId={selectedAccountId}
-                    isOpen={showBankCompareModal}
-                    onClose={() => setShowBankCompareModal(false)}
-                    transactions={transactions}
-                    onTransactionUpdated={() => refetch()}
-                />
+                {showBankCompareModal && (
+                    <BankCompareModal
+                        bankAccountId={selectedAccountId}
+                        isOpen={showBankCompareModal}
+                        onClose={() => setShowBankCompareModal(false)}
+                        transactions={transactions}
+                        onTransactionUpdated={() => refetch()}
+                    />
+                )}
 
-                <BankCompareModal
-                    bankAccountId={postImportAccountId}
-                    isOpen={showPostImportReconcile}
-                    onClose={() => {
-                        setShowPostImportReconcile(false);
-                        setPostImportAccountId(null);
-                    }}
-                    transactions={transactions}
-                    onTransactionUpdated={() => refetch()}
-                    postImport={true}
-                />
+                {showPostImportReconcile && (
+                    <BankCompareModal
+                        bankAccountId={postImportAccountId}
+                        isOpen={showPostImportReconcile}
+                        onClose={() => {
+                            setShowPostImportReconcile(false);
+                            setPostImportAccountId(null);
+                        }}
+                        transactions={transactions}
+                        onTransactionUpdated={() => refetch()}
+                        postImport={true}
+                    />
+                )}
 
-                <AccountModal
-                    isOpen={showAccountModal}
-                    onClose={() => { setShowAccountModal(false); refetch() }}
-                    onAccountsUpdated={() => {
-                        refetch()
-                    }}
-                />
+                {showAccountModal && (
+                    <AccountModal
+                        isOpen={showAccountModal}
+                        onClose={() => { setShowAccountModal(false); refetch() }}
+                        onAccountsUpdated={() => {
+                            refetch()
+                        }}
+                    />
+                )}
 
-                <VendorManagerModal
-                    isOpen={showVendorManager}
-                    onClose={() => setShowVendorManager(false)}
-                />
+                {showVendorManager && (
+                    <VendorManagerModal
+                        isOpen={showVendorManager}
+                        onClose={() => setShowVendorManager(false)}
+                    />
+                )}
 
-                <BulkEditModal
-                    isOpen={showBulkEdit}
-                    onClose={() => { setShowBulkEdit(false); setBulkEditUncategorised(false); }}
-                    filterUncategorised={bulkEditUncategorised}
-                />
+                {showBulkEdit && (
+                    <BulkEditModal
+                        isOpen={showBulkEdit}
+                        onClose={() => { setShowBulkEdit(false); setBulkEditUncategorised(false); }}
+                        filterUncategorised={bulkEditUncategorised}
+                    />
+                )}
             </div >
         </ProtectedRoute >
     );
