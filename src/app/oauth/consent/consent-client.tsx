@@ -60,7 +60,11 @@ export default function OAuthConsentClient() {
             if (cancelled) return;
 
             if (!session?.user) {
-                const returnPath = `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`;
+                const currentPath =
+                    typeof window !== 'undefined' && window.location.pathname
+                        ? window.location.pathname
+                        : '/oauth/consent';
+                const returnPath = `${currentPath}?authorization_id=${encodeURIComponent(authorizationId)}`;
                 router.replace(`/login?redirectTo=${encodeURIComponent(returnPath)}`);
                 return;
             }

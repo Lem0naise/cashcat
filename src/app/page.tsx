@@ -125,9 +125,8 @@ export default function Landing() {
                     </h1>
 
                     <p className="text-base sm:text-xl md:text-2xl text-white/75 max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed">
-                        Banks locked down Open Banking, so we built a{' '}
-                        <span className="text-green font-bold">free read &amp; write MCP server</span> instead.
-                        Snap a receipt in Claude or ChatGPT, drop a bank PDF, and let your own AI agent update your budget with zero bank logins and full control.
+                        The zero-based budgeting app that gives you and your agents total control. Banks locked down Open Banking, so we built a{' '}
+                        <span className="text-green font-bold">free webapp with an MCP server</span> instead.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto max-w-sm sm:max-w-none">
@@ -151,14 +150,10 @@ export default function Landing() {
                         </Link>
                     </div>
 
-                    <div className="mt-5 text-white/45 text-xs sm:text-sm">
-                        Full read &amp; write MCP included free · No credit card required · Bring Your Own Agent
-                    </div>
-
                     {/* Works With Strip */}
                     <div className="mt-10 sm:mt-12 pt-7 sm:pt-8 border-t border-white/10 w-full max-w-3xl">
                         <p className="text-[11px] sm:text-xs uppercase tracking-widest text-white/40 font-bold mb-4">
-                            Works out of the box with OAuth 2.1 or scoped API keys
+                            Works out of the box with
                         </p>
                         <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-white/75">
                             {['Claude Mobile & Web', 'ChatGPT', 'Claude Code', 'Cursor', 'OpenCode', 'T3 Code', 'Any MCP Client'].map((client) => (
@@ -200,7 +195,7 @@ export default function Landing() {
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
-                                        <span><strong>33 built-in tools</strong>: split receipts, recurring bills, bulk statements, budgets, transfers &amp; reconciliation</span>
+                                        <span><strong>Full support for all functions</strong>: split receipts, recurring bills, bulk statements, budgets, transfers &amp; reconciliation</span>
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
@@ -242,89 +237,89 @@ export default function Landing() {
                 </div>
 
                 {/* Features Bento Grid */}
-                <div id="features" className="max-w-7xl mx-auto mb-32">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div id="features" className="max-w-7xl mx-auto mb-16 sm:mb-24">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
                         {/* Main Feature - Large */}
-                        <div className="md:col-span-2 glass-card-blue p-8 md:p-12 glass-card-hover relative overflow-hidden group">
+                        <div className="md:col-span-2 glass-card-blue p-5 sm:p-7 glass-card-hover relative overflow-hidden group">
                             <div className="relative z-10">
-                                <div className="w-16 h-16 bg-green/10 rounded-2xl flex items-center justify-center mb-6 text-green border border-green/20">
-                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" className="text-green">
+                                <div className="w-11 h-11 bg-green/10 rounded-xl flex items-center justify-center mb-4 text-green border border-green/20">
+                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-green">
                                         <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
                                         <path d="M9 12L11 14L15 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                 </div>
-                                <h3 className="text-3xl font-bold text-white mb-4">Zero-Based Budgeting</h3>
-                                <p className="text-white/70 text-lg leading-relaxed max-w-lg">
+                                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">Zero-Based Budgeting</h3>
+                                <p className="text-white/70 text-sm sm:text-base leading-relaxed max-w-lg">
                                     Give every penny a job. Unspent money rolls forward automatically, and editing past transactions cascades cleanly across your entire budget.
                                 </p>
                             </div>
-                            <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-12 translate-y-12 group-hover:translate-x-6 group-hover:translate-y-6 transition-transform duration-500">
-                                <svg width="300" height="300" viewBox="0 0 24 24" fill="currentColor" className="text-green">
+                            <div className="absolute right-0 bottom-0 opacity-10 transform translate-x-10 translate-y-10 group-hover:translate-x-6 group-hover:translate-y-6 transition-transform duration-500">
+                                <svg width="220" height="220" viewBox="0 0 24 24" fill="currentColor" className="text-green">
                                     <path d="M12 2L2 7V10C2 16 6 20.9 12 22C18 20.9 22 16 22 10V7L12 2Z" />
                                 </svg>
                             </div>
                         </div>
 
                         {/* Secondary Feature - Vertical */}
-                        <div className="glass-card-blue p-8 glass-card-hover flex flex-col justify-between group">
+                        <div className="glass-card-blue p-5 sm:p-7 glass-card-hover flex flex-col justify-between group">
                             <div>
-                                <div className="w-12 h-12 bg-blue/10 rounded-xl flex items-center justify-center mb-6 text-blue border border-blue/20">
-                                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-blue">
+                                <div className="w-10 h-10 bg-blue/10 rounded-xl flex items-center justify-center mb-4 text-blue border border-blue/20">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-blue">
                                         <path d="M3 7V17C3 18.1 3.9 19 5 19H19C20.1 19 21 18.1 21 17V7C21 5.9 20.1 5 19 5H5C3.9 5 3 5.9 3 7Z" stroke="currentColor" strokeWidth="2" />
                                         <path d="M16 3V7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                                         <path d="M8 3V7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                                     </svg>
                                 </div>
-                                <h3 className="text-2xl font-bold text-white mb-3">Multi-Account &amp; Transfers</h3>
-                                <p className="text-white/70">
+                                <h3 className="text-xl font-bold text-white mb-2">Multi-Account &amp; Transfers</h3>
+                                <p className="text-white/70 text-sm sm:text-base">
                                     Track current accounts, savings, credit cards, and cash in one view. Reconcile balances manually or via your AI agent in seconds.
                                 </p>
                             </div>
                         </div>
 
                         {/* Third Feature */}
-                        <div className="glass-card-blue p-8 glass-card-hover group">
-                            <div className="w-12 h-12 bg-reddy/10 rounded-xl flex items-center justify-center mb-6 text-reddy border border-reddy/20">
-                                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-reddy">
+                        <div className="glass-card-blue p-5 sm:p-7 glass-card-hover group">
+                            <div className="w-10 h-10 bg-reddy/10 rounded-xl flex items-center justify-center mb-4 text-reddy border border-reddy/20">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-reddy">
                                     <path d="M22 12H18L15 21L9 3L6 12H2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                 </svg>
                             </div>
-                            <h3 className="text-2xl font-bold text-white mb-3">Future Ready</h3>
-                            <p className="text-white/70">
+                            <h3 className="text-xl font-bold text-white mb-2">Future Ready</h3>
+                            <p className="text-white/70 text-sm sm:text-base">
                                 Budget for future months today. Plan ahead for irregular bills, sinking funds, and savings goals with automatic rollover math.
                             </p>
                         </div>
 
-                        {/* Feature 4 - Large Wide */}
-                        <div className="md:col-span-2 glass-card-blue p-8 md:p-12 glass-card-hover flex flex-col md:flex-row items-center gap-8">
+                        {/* Feature 4 - Compact Wide */}
+                        <div className="md:col-span-2 glass-card-blue p-5 sm:p-7 glass-card-hover flex flex-col md:flex-row items-center gap-6">
                             <div className="flex-1">
-                                <span className="inline-block px-3 py-1 bg-green/20 text-green rounded-full text-xs font-bold uppercase tracking-wider mb-4 border border-green/20">For Data Nerds</span>
-                                <h3 className="text-3xl font-bold text-white mb-4">Ultimate Control Over Your Data</h3>
-                                <p className="text-white/70 text-lg mb-6">
+                                <span className="inline-block px-2.5 py-0.5 bg-green/20 text-green rounded-full text-[11px] font-bold uppercase tracking-wider mb-3 border border-green/20">For Data Nerds</span>
+                                <h3 className="text-xl sm:text-2xl font-bold text-white mb-2">Ultimate Control Over Your Data</h3>
+                                <p className="text-white/70 text-sm sm:text-base mb-4 leading-relaxed">
                                     AGPL-3.0 open source, with a clean REST API, Streamable HTTP MCP server, smart CSV importer, and raw JSON export anytime. No lock-in, no ads, no selling your data.
                                 </p>
-                                <ul className="space-y-3">
-                                    <li className="flex items-center gap-3 text-white/80">
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-green">
+                                <ul className="space-y-2 text-sm">
+                                    <li className="flex items-center gap-2.5 text-white/80">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-green shrink-0">
                                             <path d="M20 6L9 17L4 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                         </svg>
                                         Full Read &amp; Write MCP Server + REST API
                                     </li>
-                                    <li className="flex items-center gap-3 text-white/80">
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-green">
+                                    <li className="flex items-center gap-2.5 text-white/80">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-green shrink-0">
                                             <path d="M20 6L9 17L4 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                         </svg>
                                         Net Worth, Spending Breakdown &amp; Sankey Money Flow
                                     </li>
-                                    <li className="flex items-center gap-3 text-white font-medium">
-                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-green">
+                                    <li className="flex items-center gap-2.5 text-white font-medium">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-green shrink-0">
                                             <path d="M20 6L9 17L4 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                                         </svg>
                                         Raw JSON &amp; CSV Export anytime
                                     </li>
                                 </ul>
                             </div>
-                            <div className="hidden md:flex w-full md:w-1/3 aspect-square bg-gradient-to-br from-green/20 to-blue/20 rounded-2xl items-center justify-center p-8 border border-white/5">
+                            <div className="hidden md:flex w-36 h-36 shrink-0 bg-gradient-to-br from-green/20 to-blue/20 rounded-2xl items-center justify-center p-6 border border-white/5">
                                 <svg width="100%" height="100%" viewBox="0 0 24 24" fill="currentColor" className="text-white/80">
                                     <path d="M6,16.5L3,19.44V11H6M11,14.66L9.43,13.32L8,14.64V7H11M16,13L13,16V3H16M18.81,12.81L17,11H22V16L20.21,14.21L13,21.36L9.53,18.34L5.75,22H3L9.47,15.66L13,18.64" />
                                 </svg>
@@ -441,51 +436,51 @@ export default function Landing() {
                 </div>
 
                 {/* Pricing Section */}
-                <div id="pricing" className="text-center mb-16 border-t border-white/10 py-16">
-                    <h2 className="text-5xl md:text-6xl font-black mb-6">
+                <div id="pricing" className="text-center mb-8 sm:mb-12 border-t border-white/10 pt-10 sm:pt-14">
+                    <h2 className="text-3xl sm:text-5xl font-black mb-3 sm:mb-4">
                         Simple, fair <span className="text-gradient">pricing</span>
                     </h2>
-                    <p className="text-xl text-white/70 max-w-2xl mx-auto">
+                    <p className="text-sm sm:text-lg text-white/70 max-w-xl mx-auto">
                         Full zero-based budgeting and our read/write MCP server are free forever. Upgrade to Pro for deep visual analytics and to support indie development.
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 max-w-5xl mx-auto">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7 mb-10 sm:mb-16 max-w-4xl mx-auto">
                     {/* Free Tier */}
-                    <div className="glass-card-blue p-6 sm:p-8 flex flex-col h-full border border-white/10 relative overflow-hidden group">
-                        <div className="mb-8">
-                            <h3 className="text-3xl font-bold text-white mb-2">Free</h3>
-                            <p className="text-white/60 mb-6">Everything you need, including Bring Your Own AI.</p>
-                            <div className="text-5xl font-black text-white">
-                                £0<span className="text-xl text-white/50 font-normal">/forever</span>
+                    <div className="glass-card-blue p-5 sm:p-7 flex flex-col h-full border border-white/10 relative overflow-hidden group">
+                        <div className="mb-5 sm:mb-6">
+                            <h3 className="text-2xl sm:text-3xl font-bold text-white mb-1">Free</h3>
+                            <p className="text-white/60 text-sm mb-4">Everything you need, including Bring Your Own AI.</p>
+                            <div className="text-3xl sm:text-5xl font-black text-white">
+                                £0<span className="text-base sm:text-xl text-white/50 font-normal">/forever</span>
                             </div>
                         </div>
 
-                        <ul className="space-y-4 mb-8 flex-grow">
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <ul className="space-y-2.5 sm:space-y-3.5 mb-6 flex-grow text-sm sm:text-base">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/90">
                                     <strong className="text-green">Full Read &amp; Write MCP Server</strong> (OAuth 2.1 + API keys)
                                 </span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/90">
                                     <strong className="text-green">Unlimited CSV &amp; JSON Imports and Exports</strong> (never paywalled)
                                 </span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80">Recurring bills, split receipts &amp; Apple Pay / Android shortcuts</span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80">Full zero-based budgeting with rollovers &amp; future months</span>
@@ -494,70 +489,70 @@ export default function Landing() {
 
                         <Link
                             href="/signup"
-                            className="w-full py-4 rounded-xl font-bold bg-white/5 text-white hover:bg-white/10 transition-colors text-center border border-white/10"
+                            className="w-full py-3 sm:py-3.5 rounded-xl font-bold bg-white/5 text-white hover:bg-white/10 transition-colors text-center border border-white/10 text-sm sm:text-base"
                         >
                             Get Started Free
                         </Link>
                     </div>
 
                     {/* Pro Tier */}
-                    <div className="glass-card-blue p-8 flex flex-col h-full border border-green/30 relative overflow-hidden group shadow-[0_0_30px_rgba(132,214,132,0.15)]">
-                        <div className="absolute top-0 right-0 bg-green text-black text-xs font-bold px-3 py-1 rounded-bl-lg">
+                    <div className="glass-card-blue p-5 pt-8 sm:p-7 flex flex-col h-full border border-green/30 relative overflow-hidden group shadow-[0_0_30px_rgba(132,214,132,0.15)]">
+                        <div className="absolute top-0 right-0 bg-green text-black text-[10px] sm:text-xs font-bold px-2.5 py-1 rounded-bl-lg">
                             POWER USERS &amp; SUPPORTERS
                         </div>
 
-                        <div className="mb-8">
-                            <h3 className="text-3xl font-bold text-gradient mb-2">CashCat Pro</h3>
-                            <p className="text-white/60 mb-6">Deep visual analytics and unlimited data tools.</p>
-                            <div className="flex items-end gap-2 text-white mb-2">
-                                <span className="text-5xl font-black">£2.99</span>
-                                <span className="text-xl text-white/50 mb-1">/mo</span>
+                        <div className="mb-5 sm:mb-6">
+                            <h3 className="text-2xl sm:text-3xl font-bold text-gradient mb-1">CashCat Pro</h3>
+                            <p className="text-white/60 text-sm mb-4">Deep visual analytics and unlimited accounts.</p>
+                            <div className="flex items-end gap-1.5 text-white mb-1.5">
+                                <span className="text-3xl sm:text-5xl font-black">£2.99</span>
+                                <span className="text-base sm:text-xl text-white/50 mb-0.5 sm:mb-1">/mo</span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-3">
-                                <div className="text-white/50 text-sm font-medium">
-                                    or £24.99 /year <span className="text-white/90 text-base">(just £2.08/mo)</span>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <div className="text-white/55 text-xs sm:text-sm font-medium">
+                                    or £24.99/year <span className="text-white/90">(£2.08/mo)</span>
                                 </div>
-                                <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-green text-black uppercase tracking-widest shadow-[0_0_10px_rgba(132,214,132,0.5)]">
-                                    Save 30% Annual
+                                <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-green text-black uppercase tracking-wider">
+                                    Save 30%
                                 </span>
                             </div>
                         </div>
 
-                        <ul className="space-y-4 mb-8 flex-grow">
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <ul className="space-y-2.5 sm:space-y-3.5 mb-6 flex-grow text-sm sm:text-base">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80"><strong className="text-white">Unlimited</strong> Bank, Savings &amp; Credit Accounts</span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80"><strong className="text-white">Money Flow Diagram:</strong> Interactive Sankey chart of all transactions</span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80"><strong className="text-white">Custom Date Ranges &amp; Full History</strong></span>
                             </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <li className="flex items-start gap-2.5">
+                                <svg className="w-4 h-4 sm:w-5 sm:h-5 text-green flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/80">Directly supports independent, open-source development</span>
                             </li>
                         </ul>
 
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             <Link
                                 href="/signup"
-                                className="block w-full py-4 rounded-xl font-bold bg-green text-black hover:bg-green-dark transition-colors text-center shadow-[0_0_20px_rgba(132,214,132,0.3)]"
+                                className="block w-full py-3 sm:py-3.5 rounded-xl font-bold bg-green text-black hover:bg-green-dark transition-colors text-center shadow-[0_0_20px_rgba(132,214,132,0.3)] text-sm sm:text-base"
                             >
                                 Get Started
                             </Link>
-                            <p className="text-white/40 text-sm text-center">
+                            <p className="text-white/40 text-xs sm:text-sm text-center">
                                 Upgrade to Pro anytime from within the app
                             </p>
                         </div>

@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import { useTransactions } from '../hooks/useTransactions';
 import { useAssignments } from '../hooks/useAssignments';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,10 +53,15 @@ const MESSAGE_POOLS = {
     ]
 };
 
-export default function MascotMessage() {
+interface MascotMessageProps {
+    hiddenOnMobile?: boolean;
+}
+
+export default function MascotMessage({ hiddenOnMobile = false }: MascotMessageProps) {
     const { data: allTransactions = [] } = useTransactions();
     const { data: allAssignments = [] } = useAssignments();
     const [showMascotMessage, setShowMascotMessage] = useState(true);
+    const [mobileExpanded, setMobileExpanded] = useState(false);
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -82,7 +86,7 @@ export default function MascotMessage() {
     // Calculate a combined set of days the user has been active
     const streak = useMemo(() => {
         const uniqueDays = new Set<string>();
-        
+
         allTransactions.forEach(t => uniqueDays.add(t.created_at.split('T')[0]));
         allAssignments.forEach(a => {
             if (a.created_at) uniqueDays.add(a.created_at.split('T')[0]);
@@ -103,20 +107,39 @@ export default function MascotMessage() {
     if (!showMascotMessage) return null;
 
     return (
-        <div className="flex items-center gap-4 bg-white/5 md:bg-transparent border border-white/10 md:border-none rounded-2xl p-2 md:p-0 my-2 md:m-0 shadow-sm md:shadow-none hover:bg-white/10 md:hover:bg-transparent transition-colors">
-            <div className="flex-shrink-0 bg-green/10 rounded-full p-2 md:p-1 border border-green/20 md:border-none md:hidden">
-                <Image src="/logo.png" alt="CashCat Mascot" width={46} height={46} className="rounded-full w-8 h-8 md:w-10 md:h-10" />
-            </div>
-            <div className="flex-1 ">
-                <h3 className="text-white font-bold text-sm flex items-center gap-2 text-left md:text-center">
-                    {message}
-                    <span className="text-xl md:text-base">🐾</span>
-                </h3>
-                <p className="text-white/60 text-xs mt-0.5 text-left md:text-center">
-                    You've budgeted for <span className="text-green font-bold">{streak}</span> days.
-                </p>
-            </div>
+        <>
+            {/* Slim single-line mobile bar (auto-hidden when active red Fix Now alerts are showing) */}
+            {!hiddenOnMobile && (
+                <button
+                    type="button"
+                    onClick={() => setMobileExpanded(prev => !prev)}
+                    className="md:hidden w-full flex flex-col items-center justify-center py-1.5 px-3 mb-2 rounded-xl bg-white/[.03] border border-white/[.07] text-xs text-white/65 hover:bg-white/[.06] transition-colors"
+                >
+                    <span className="flex items-center gap-1.5">
+                        <span aria-hidden="true">🐾</span>
+                        <span>
+                            <span className="text-green font-bold tabular-nums">{streak}</span>{' '}
+                            day{streak === 1 ? '' : 's'} budgeted
+                        </span>
+                    </span>
+                    {mobileExpanded && (
+                        <span className="text-[11px] text-white/55 mt-1 text-center">{message}</span>
+                    )}
+                </button>
+            )}
 
-        </div>
+            {/* Desktop layout */}
+            <div className="hidden md:flex items-center gap-4 bg-transparent p-0 m-0">
+                <div className="flex-1">
+                    <h3 className="text-white font-bold text-sm flex items-center gap-2 text-center">
+                        {message}
+                        <span className="text-base">🐾</span>
+                    </h3>
+                    <p className="text-white/60 text-xs mt-0.5 text-center">
+                        You&apos;ve budgeted for <span className="text-green font-bold">{streak}</span> days.
+                    </p>
+                </div>
+            </div>
+        </>
     );
 }

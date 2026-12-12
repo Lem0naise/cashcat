@@ -1161,10 +1161,18 @@ export default function Budget() {
                             </div>
                         </div>
 
-                        {/* Mascot / Gamification Tip */}
-                        {/* Mascot / Gamification Tip */}
+                        {/* Mascot / Gamification Tip (auto-hidden on mobile when red Fix Now alerts are active) */}
                         <div className='block md:hidden'>
-                            <MascotMessage/>
+                            <MascotMessage
+                                hiddenOnMobile={
+                                    getOverspentCategories().length > 0 ||
+                                    Boolean(
+                                        balanceInfo &&
+                                        !isMassAssigning &&
+                                        Math.round(balanceInfo.assigned * 100) > Math.round(balanceInfo.budgetPool * 100)
+                                    )
+                                }
+                            />
                         </div>
                         {/* Overspent Alert */}
                         {getOverspentCategories().length > 0 && (

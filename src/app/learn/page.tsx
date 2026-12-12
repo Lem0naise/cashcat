@@ -85,7 +85,6 @@ export default function LearnMore() {
                                 <div>
                                     <h4 className="font-medium text-xl mb-1">Spend Within Your Categories, or Let Your AI Log It</h4>
                                     <p className="text-white/70">Log spending manually, schedule recurring bills, trigger automatic logging from <span className="text-green">Apple Pay / Android bank notifications</span>, or snap a receipt photo in <span className="text-green">Claude or ChatGPT via MCP</span> and watch your available budget update instantly.</p>
-                                    <p className="text-xs text-white/60 mt-3">CashCat is MCP-first and never paywalls your data: connect your own AI agent for free via OAuth 2.1, or import/export CSV &amp; JSON anytime.</p>
                                 </div>
                             </div>
                             
