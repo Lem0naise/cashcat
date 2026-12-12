@@ -1,4 +1,5 @@
 import '../polyfills';
+import { siteMetadata } from './site-metadata';
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
@@ -18,38 +19,8 @@ const USEFont = Gabarito({
 
 
 export const metadata: Metadata = {
-  title: "CashCat",
-  description: "Free, open-source zero-based budgeting with a full read & write MCP server for you and your AI agents.",
-  manifest: "/manifest.json",
-  openGraph: {
-    title: 'CashCat',
-    description: 'Free, open-source zero-based budgeting with a full read & write MCP server for you and your AI agents.',
-    url: 'https://cashcat.app',
-    siteName: 'CashCat',
-    images: [
-      {
-        url: 'https://cashcat.app/media/og.png',
-        width: 1464,
-        height: 828,
-        alt: 'CashCat - MCP-First Zero-Based Budgeting Dashboard',
-      },
-    ],
-    locale: 'en_GB',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'CashCat',
-    description: 'Free, open-source zero-based budgeting with a full read & write MCP server for you and your AI agents.',
-    images: [
-      {
-        url: 'https://cashcat.app/media/og.png',
-        width: 1464,
-        height: 828,
-        alt: 'CashCat - MCP-First Zero-Based Budgeting Dashboard',
-      },
-    ],
-  },
+  ...siteMetadata,
+  manifest: '/manifest.json',
 };
 
 export function generateViewport() {

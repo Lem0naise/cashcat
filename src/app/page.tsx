@@ -7,50 +7,36 @@ import WaitlistForm from './components/waitlist-form';
 import MascotLanding from './components/mascot-landing';
 import { LandingLivePreview } from './components/landing-live-preview';
 
+import { description, siteMetadata, siteUrl } from './site-metadata';
+
 export const metadata = {
-    title: 'CashCat - MCP-First Zero-Based Budgeting for Humans & AI Agents',
-    description:
-        'Banks locked down Open Banking, so we built a free read & write MCP server instead. Snap receipts in Claude or ChatGPT, import bank statements, and master zero-based budgeting with total control over your data.',
-    keywords: [
-        'MCP budgeting app',
-        'AI agent personal finance',
-        'zero-based budgeting',
-        'Model Context Protocol finance',
-        'Claude MCP budget',
-        'free budget tracker',
-        'open source budgeting',
-        'receipt scanner MCP',
-    ],
     authors: [{ name: 'Indigo Nolan' }, { name: 'Josh Wilcox' }],
-    openGraph: {
-        title: 'CashCat - Zero-Based Budgeting for Humans & Their AI Agents',
-        description:
-            'Your money. Your rules. The free, open-source zero-based budgeting app with a full read & write MCP server and OAuth 2.1.',
-        url: 'https://cashcat.app',
-        siteName: 'CashCat',
-        locale: 'en_GB',
-        type: 'website',
-        images: [
-            {
-                url: 'https://cashcat.app/media/og.png',
-                width: 1464,
-                height: 828,
-                alt: 'CashCat Dashboard',
-            },
-        ],
-    },
-    twitter: {
-        card: 'summary_large_image',
-        title: 'CashCat - Zero-Based Budgeting for Humans & Their AI Agents',
-        description:
-            'Banks killed Open Banking for indies, so we made CashCat MCP-first. Connect Claude, ChatGPT, Cursor, or any MCP agent for free.',
-        images: ['https://cashcat.app/media/og.png'],
-    },
+    alternates: { canonical: siteUrl + '/' },
+    openGraph: { ...siteMetadata.openGraph, url: siteUrl + '/' },
+    robots: { index: true, follow: true, 'max-image-preview': 'large' },
+};
+
+const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+        { '@type': 'WebSite', name: 'CashCat', url: siteUrl + '/' },
+        {
+            '@type': 'WebApplication',
+            name: 'CashCat',
+            url: siteUrl + '/',
+            description,
+            applicationCategory: 'FinanceApplication',
+            operatingSystem: 'Web',
+            image: siteUrl + '/logo.png',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP', url: siteUrl + '/signup' },
+        },
+    ],
 };
 
 export default function Landing() {
     return (
         <div className="relative min-h-screen font-[family-name:var(--font-suse)] selection:bg-green selection:text-black">
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
             <TrafficCop />
             <FloatingIconsBackground />
             <MascotLanding />

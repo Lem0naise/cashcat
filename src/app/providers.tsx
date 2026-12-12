@@ -1,16 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
+import { QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import type { Persister } from '@tanstack/react-query-persist-client';
-
 
 export function Providers({ children }: { children: React.ReactNode }) {
     const [isClient, setIsClient] = useState(false);
-    const [persister, setPersister] = useState<Persister | undefined>(undefined);
+    const pathname = usePathname();
 
     const [queryClient] = useState(
         () =>
@@ -30,31 +29,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
             })
     );
 
-    // Only initialize persister on client
-    useEffect(() => {
-        setIsClient(true);
+    useEffect(() => setIsClient(true), []);
 
-        const localStoragePersister = createAsyncStoragePersister({
-            storage: {
-                getItem: async (key) => {
-                    const res = window.localStorage.getItem(key);
-                    return res;
-                },
-                setItem: async (key, value) => {
-                    window.localStorage.setItem(key, value);
-                },
-                removeItem: async (key) => {
-                    window.localStorage.removeItem(key);
-                },
+    // The storage callbacks run in the browser after mount. Keep the homepage
+    // in the initial HTML without changing the app's client-only startup.
+    const [persister] = useState(() => createAsyncStoragePersister({
+        storage: {
+            getItem: async (key) => {
+                const res = window.localStorage.getItem(key);
+                return res;
             },
-            key: 'cashcat-query-cache',
-        });
+            setItem: async (key, value) => {
+                window.localStorage.setItem(key, value);
+            },
+            removeItem: async (key) => {
+                window.localStorage.removeItem(key);
+            },
+        },
+        key: 'cashcat-query-cache',
+    }));
 
-        setPersister(localStoragePersister);
-    }, []);
-
-
-    if (!persister) {
+    if (!isClient && pathname !== '/') {
         return <div className="min-h-screen bg-black" />;
     }
 
