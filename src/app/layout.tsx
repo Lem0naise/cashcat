@@ -3,6 +3,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { Gabarito } from "next/font/google";
+import Script from "next/script";
 import { Providers } from './providers';
 import { SyncInitializer } from './components/sync-initializer';
 import SupabaseProvider from './contexts/supabase-provider';
@@ -84,6 +85,13 @@ export default function RootLayout({
             <SpeedInsights />
             <Analytics />
           </>
+        )}
+        {process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID && process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL && (
+          <Script
+            src={process.env.NEXT_PUBLIC_UMAMI_SCRIPT_URL}
+            data-website-id={process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID}
+            strategy="afterInteractive"
+          />
         )}
         <Providers>
           <SupabaseProvider>
