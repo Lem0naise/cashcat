@@ -758,7 +758,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     {
         name: 'cashcat_process_due_recurring',
         description:
-            'Post all due recurring/scheduled transactions up to as_of_date (idempotent — never double-posts the same date) and advance each schedule to its next date.',
+            'Post all due recurring/scheduled transactions up to as_of_date (idempotent, never double-posts the same date) and advance each schedule to its next date.',
         requiredScope: 'mcp:write',
         annotations: {
             title: 'Post Due Recurring Transactions',
@@ -1492,7 +1492,7 @@ export function buildPromptMessages(name: string, args: Record<string, string>) 
                                 '1. Extract the vendor, date (YYYY-MM-DD), total amount, and brief item summary. If the receipt spans multiple budget categories (e.g. Groceries + Household), break it into splits[].',
                                 '2. Call cashcat_suggest_category for the vendor (or each split group) to pick the right budget categories.',
                                 '3. Call cashcat_create_transaction (with splits[] if multi-category) and dry_run=true first to check for duplicates and verify resolved category/account.',
-                                '4. Show me a concise 1-line summary (Vendor, Date, Amount, Category, Account, Duplicate status) and ask to confirm—or if I already said to log it directly and there is no duplicate warning, go ahead and commit it.',
+                                '4. Show me a concise 1-line summary (Vendor, Date, Amount, Category, Account, Duplicate status) and ask to confirm, or if I already said to log it directly and there is no duplicate warning, go ahead and commit it.',
                             ].join('\n'),
                         },
                     },
@@ -1700,10 +1700,15 @@ export async function handleJsonRpcMessage(
                 },
                 serverInfo: MCP_SERVER_INFO,
                 instructions: [
-                    'CashCat is a zero-based personal budgeting app. Every penny has a job and unspent budget rolls forward.',
-                    'For receipts or bank statements: call cashcat_suggest_category first, then preview with dry_run=true on cashcat_create_transaction or cashcat_bulk_create_transactions before committing.',
-                    'Most tools accept human-readable category_name, account_name, and group_name as well as UUIDs.',
-                    'Amounts are normalized automatically (payments stored negative, income positive).',
+                    'CashCat is a zero-based personal budgeting app where every penny has a job and unspent budget rolls forward.',
+                    'Infer the right tools automatically from natural language; users should never need to name CashCat tools or flags.',
+                    'For receipts or purchases: call cashcat_suggest_category first, then call cashcat_create_transaction (using splits[] when splitting a receipt across categories). If the user asks to preview or double-check first, pass dry_run=true before committing.',
+                    'For bank statements or multi-row imports: use cashcat_bulk_create_transactions with dry_run=true and skip_duplicates=true to preview first, then commit once confirmed.',
+                    'For monthly check-ins or covering overspending: call cashcat_financial_overview and suggest or run cashcat_move_budget to move funds from surplus categories.',
+                    'For checking or matching a real bank balance: use cashcat_reconcile_account.',
+                    'For transactions waiting for review: query cashcat_get with endpoint="transactions" and needs_review=true, then clear them with cashcat_mark_reviewed.',
+                    'For bills, subscriptions, or scheduled income: use cashcat_list_recurring, cashcat_create_recurring, cashcat_update_recurring, and cashcat_process_due_recurring.',
+                    'Most tools accept human-readable category_name, account_name, and group_name as well as UUIDs, and amounts are normalized automatically (payments negative, income positive).',
                 ].join(' '),
             },
         };

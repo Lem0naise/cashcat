@@ -4,7 +4,7 @@ CashCat includes a full read & write **Streamable HTTP MCP** endpoint (`2025-06-
 
 - `https://<your-domain>/api/mcp`
 
-**Free for all CashCat users** — connect Claude, ChatGPT, Claude Code, Cursor, OpenCode, or T3 Code directly to your budget.
+**Free for all CashCat users**: connect Claude, ChatGPT, Claude Code, Cursor, OpenCode, or T3 Code directly to your budget.
 
 ---
 
@@ -44,37 +44,37 @@ Authorization: Bearer cc_live_...
 
 ---
 
-## Available Tools (33 — Full UI Parity)
+## Available Tools (33)
 
 ### Read & Analysis (`mcp:read`)
-- `cashcat_financial_overview` — monthly budget health, net worth, overspending, cashflow, recent activity, unreviewed count
-- `cashcat_full_context` — full structured bundle across all tables
-- `cashcat_get` — flexible filtered queries across `accounts`, `assignments`, `categories`, `categories/budget-left`, `groups`, `transactions`, `transfers`, `recurring`, `vendors`, `vendor_mappings`, `reconciliations`, `settings`, `month_note`
-- `cashcat_suggest_category` — smart vendor → category suggestion (saved mappings → history → merchant keyword rules)
+- `cashcat_financial_overview`: monthly budget health, net worth, overspending, cashflow, recent activity, unreviewed count
+- `cashcat_full_context`: full structured bundle across all tables
+- `cashcat_get`: flexible filtered queries across `accounts`, `assignments`, `categories`, `categories/budget-left`, `groups`, `transactions`, `transfers`, `recurring`, `vendors`, `vendor_mappings`, `reconciliations`, `settings`, `month_note`
+- `cashcat_suggest_category`: smart vendor to category suggestion (saved mappings, history, and merchant keyword rules)
 
 ### Transactions, Receipts & Splits (`mcp:write`)
-- `cashcat_create_transaction` — single or split (`splits[]`) transactions, name or ID resolution, sign normalization, duplicate check, `dry_run`, `idempotency_key`, `needs_review`
-- `cashcat_bulk_create_transactions` — batch up to 200 rows with built-in duplicate detection + auto-categorization + `dry_run`
+- `cashcat_create_transaction`: single or split (`splits[]`) transactions, name or ID resolution, sign normalization, duplicate check, `dry_run`, `idempotency_key`, `needs_review`
+- `cashcat_bulk_create_transactions`: batch up to 200 rows with built-in duplicate detection + auto-categorization + `dry_run`
 - `cashcat_update_transaction`
 - `cashcat_delete_transaction` (`destructiveHint: true`)
 - `cashcat_mark_reviewed`
 
 ### Recurring & Scheduled Transactions (`mcp:read` / `mcp:write`)
-- `cashcat_list_recurring` — list active, paused, or due schedules
-- `cashcat_create_recurring` — daily, weekly, biweekly, monthly, quarterly, yearly, or one-time scheduled transactions
-- `cashcat_update_recurring` — edit, pause/resume, or `skip_next: true`
+- `cashcat_list_recurring`: list active, paused, or due schedules
+- `cashcat_create_recurring`: daily, weekly, biweekly, monthly, quarterly, yearly, or one-time scheduled transactions
+- `cashcat_update_recurring`: edit, pause/resume, or `skip_next: true`
 - `cashcat_delete_recurring` (`destructiveHint: true`)
-- `cashcat_process_due_recurring` — idempotently post due scheduled transactions & advance dates
+- `cashcat_process_due_recurring`: idempotently post due scheduled transactions & advance dates
 
 ### Budgeting, Rollovers & Notes (`mcp:write`)
-- `cashcat_assign_budget` — absolute `assigned` or relative `delta`
-- `cashcat_move_budget` — move funds between categories in a month
+- `cashcat_assign_budget`: absolute `assigned` or relative `delta`
+- `cashcat_move_budget`: move funds between categories in a month
 - `cashcat_set_month_note`
 
 ### Accounts, Transfers & Reconciliation (`mcp:write`)
 - `cashcat_create_account`, `cashcat_update_account`, `cashcat_delete_account`
 - `cashcat_create_transfer`, `cashcat_update_transfer`, `cashcat_delete_transfer`
-- `cashcat_reconcile_account` — compare bank balance vs CashCat balance and record checkpoint
+- `cashcat_reconcile_account`: compare bank balance vs CashCat balance and record checkpoint
 
 ### Categories, Groups, Vendors & Settings (`mcp:write`)
 - `cashcat_create_group`, `cashcat_update_group`, `cashcat_delete_group`

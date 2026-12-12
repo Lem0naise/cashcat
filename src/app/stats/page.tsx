@@ -640,7 +640,7 @@ export default function Stats() {
                                     </div>
                                     <ProGate
                                         featureName="Money Flow Diagram"
-                                        featureDescription="See exactly where your money goes — income sources flow through spending groups, categories, and vendors in one beautiful interactive visualization."
+                                        featureDescription="See exactly where your money goes as income sources flow through spending groups, categories, and vendors in one interactive visualization."
                                         dismissible={false}
                                     >
                                         <SankeyInline />

@@ -144,7 +144,7 @@ export default function Account() {
                     }}
                 />
 
-                <main className="pt-[env(safe-area-inset-top)] md:pt-16 pb-28 md:pb-6 p-6 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
+                <main className="pt-[env(safe-area-inset-top)] md:pt-16 pb-32 md:pb-8 p-4 sm:p-6 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
                     <div className="max-w-7xl mx-auto">
                         <div className="flex items-center justify-between mb-8 mt-3 md:mt-6">
                             <h1 className="text-2xl font-bold tracking-[-.01em]">Account & Settings</h1>
@@ -179,12 +179,7 @@ export default function Account() {
                         <div className="mt-6 p-5 bg-green/[.07] rounded-xl border border-green/30">
                             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                                 <div className="min-w-0">
-                                    <div className="flex items-center gap-2 mb-1">
-                                        <h2 className="text-lg font-bold text-white">Connect Your AI Agent</h2>
-                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-green text-black">
-                                            MCP · Free
-                                        </span>
-                                    </div>
+                                    <h2 className="text-lg font-bold text-white mb-1">Connect Your AI Agent</h2>
                                     <p className="text-sm text-white/75">
                                         Connect Claude, ChatGPT, Cursor, or OpenCode to snap receipts, import bank statements, and manage your entire budget automatically.
                                     </p>

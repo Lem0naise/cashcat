@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { createApiKey, revokeApiKey, getApiKeys, type ApiKey } from '@/app/actions/api-keys';
 import type { ApiKeyScope } from '@/lib/auth-api';
+import { copyToClipboard } from '@/lib/clipboard';
 import toast from 'react-hot-toast';
 
 export default function ApiKeyManager() {
@@ -55,9 +56,13 @@ export default function ApiKeyManager() {
         }
     };
 
-    const copyText = (text: string, label = 'Copied to clipboard') => {
-        navigator.clipboard.writeText(text);
-        toast.success(label);
+    const copyText = async (text: string, label = 'Copied to clipboard') => {
+        const ok = await copyToClipboard(text);
+        if (ok) {
+            toast.success(label);
+        } else {
+            toast.error('Could not copy automatically. Please select and copy manually.');
+        }
     };
 
     const mcpEndpoint =
@@ -247,7 +252,7 @@ export default function ApiKeyManager() {
                                     </span>
                                 </div>
                                 <p className="text-sm text-white/70 mb-4">
-                                    Copy this key or one of the ready-to-paste MCP configs now — you won&apos;t see the raw key again.
+                                    Copy this key or one of the ready-to-paste MCP configs now. You won&apos;t see the raw key again.
                                 </p>
 
                                 <div className="space-y-4 mb-6">
@@ -307,7 +312,7 @@ export default function ApiKeyManager() {
                                     }}
                                     className="w-full py-2.5 bg-green text-black hover:bg-green-dark rounded-lg text-sm font-bold transition-colors"
                                 >
-                                    Done — I&apos;ve Saved It
+                                    Done, I&apos;ve Saved It
                                 </button>
                             </>
                         )}

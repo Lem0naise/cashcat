@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Logo from './components/logo';
 import Link from 'next/link';
 import FloatingIconsBackground from './components/floating-icon-background';
@@ -55,12 +56,21 @@ export default function Landing() {
             <MascotLanding />
 
             {/* Navbar */}
-            <nav className="fixed top-0 left-0 right-0 z-50 px-6 py-4 glass-card-blue border-b border-white/5 rounded-none bg-black/20 backdrop-blur-md">
-                <div className="max-w-7xl mx-auto flex items-center justify-between">
-                    <div className="w-32 pl-6">
-                        <Logo />
-                    </div>
-                    <div className="flex items-center gap-5">
+            <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0a0a0a]/85 backdrop-blur-xl border-b border-white/10">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                    <Link href="/" className="flex items-center gap-2.5 shrink-0">
+                        <Image
+                            src="/logo.png"
+                            alt="CashCat Logo"
+                            width={36}
+                            height={36}
+                            className="rounded-xl w-8 h-8 sm:w-9 sm:h-9"
+                        />
+                        <span className="text-xl sm:text-2xl font-black tracking-tight text-green">
+                            Cash<span className="text-white">Cat</span>
+                        </span>
+                    </Link>
+                    <div className="flex items-center gap-3 sm:gap-5 shrink-0">
                         <Link
                             href="/docs/mcp"
                             className="text-green hover:text-white font-semibold transition-colors hidden md:block text-sm"
@@ -86,7 +96,7 @@ export default function Landing() {
                             className="text-white/60 hover:text-white transition-colors hidden sm:block"
                             aria-label="GitHub Repository"
                         >
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                                 <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
                             </svg>
                         </Link>
@@ -98,7 +108,7 @@ export default function Landing() {
                         </Link>
                         <Link
                             href="/signup"
-                            className="bg-green text-black px-4 py-2 rounded-lg font-bold hover:bg-green-dark transition-all text-sm"
+                            className="bg-green text-black px-3.5 py-2 sm:px-4 rounded-lg font-bold hover:bg-green-dark transition-all text-xs sm:text-sm whitespace-nowrap shrink-0"
                         >
                             Get Started Free
                         </Link>
@@ -106,56 +116,51 @@ export default function Landing() {
                 </div>
             </nav>
 
-            <main className="container mx-auto px-4 pt-32 pb-20">
+            <main className="container mx-auto px-4 sm:px-6 pt-28 sm:pt-36 pb-16 sm:pb-20">
                 {/* Hero Section */}
-                <div className="flex flex-col items-center justify-center text-center max-w-5xl mx-auto mb-20 md:mb-28">
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-green/10 border border-green/30 text-green text-xs font-bold uppercase tracking-wider mb-8">
-                        <span className="w-2 h-2 rounded-full bg-green animate-pulse"></span>
-                        MCP-FIRST · OPEN SOURCE · YOUR MONEY, YOUR RULES
-                    </div>
-
-                    <h1 className="text-5xl md:text-7xl lg:text-8xl font-black mb-8 leading-tight tracking-tight">
-                        Zero-Based Budgeting <br className="hidden md:block" />
+                <div className="flex flex-col items-center justify-center text-center max-w-4xl mx-auto mb-16 md:mb-24">
+                    <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black mb-6 leading-[1.08] tracking-tight">
+                        Zero-Based Budgeting <br className="hidden sm:block" />
                         <span className="text-gradient">for You &amp; Your AI</span>
                     </h1>
 
-                    <p className="text-xl md:text-2xl text-white/75 max-w-3xl mx-auto mb-10 leading-relaxed">
-                        Banks locked down Open Banking. So we built a{' '}
+                    <p className="text-base sm:text-xl md:text-2xl text-white/75 max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed">
+                        Banks locked down Open Banking, so we built a{' '}
                         <span className="text-green font-bold">free read &amp; write MCP server</span> instead.
-                        Snap a receipt in Claude or ChatGPT, drop a bank PDF, and let your own AI agent update your budget — with zero bank logins and full control.
+                        Snap a receipt in Claude or ChatGPT, drop a bank PDF, and let your own AI agent update your budget with zero bank logins and full control.
                     </p>
 
-                    <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto max-w-sm sm:max-w-none">
                         <Link
                             href="/signup"
-                            className="px-8 py-4 bg-green text-black font-bold rounded-xl hover:bg-green-dark transition-all text-lg shadow-[0_0_20px_rgba(132,214,132,0.3)] hover:shadow-[0_0_30px_rgba(132,214,132,0.5)] transform hover:-translate-y-1"
+                            className="px-7 py-3.5 sm:px-8 sm:py-4 bg-green text-black font-bold rounded-xl hover:bg-green-dark transition-all text-base sm:text-lg shadow-[0_0_20px_rgba(132,214,132,0.3)] hover:shadow-[0_0_30px_rgba(132,214,132,0.5)] transform hover:-translate-y-0.5"
                         >
                             Start Budgeting Free
                         </Link>
                         <Link
                             href="/learn"
-                            className="px-8 py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 transition-all text-lg border border-white/15 backdrop-blur-sm whitespace-nowrap"
+                            className="px-7 py-3.5 sm:px-8 sm:py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 transition-all text-base sm:text-lg border border-white/15 backdrop-blur-sm whitespace-nowrap"
                         >
                             Try Interactive Demo
                         </Link>
                         <Link
                             href="/docs/mcp"
-                            className="px-6 py-4 bg-transparent text-green font-bold rounded-xl hover:bg-green/10 transition-all text-lg border border-green/30 whitespace-nowrap"
+                            className="px-6 py-3.5 sm:py-4 bg-transparent text-green font-bold rounded-xl hover:bg-green/10 transition-all text-base sm:text-lg border border-green/30 whitespace-nowrap"
                         >
                             MCP Docs &rarr;
                         </Link>
                     </div>
 
-                    <div className="mt-6 text-white/45 text-sm">
+                    <div className="mt-5 text-white/45 text-xs sm:text-sm">
                         Full read &amp; write MCP included free · No credit card required · Bring Your Own Agent
                     </div>
 
                     {/* Works With Strip */}
-                    <div className="mt-12 pt-8 border-t border-white/10 w-full max-w-3xl">
-                        <p className="text-xs uppercase tracking-widest text-white/40 font-bold mb-4">
+                    <div className="mt-10 sm:mt-12 pt-7 sm:pt-8 border-t border-white/10 w-full max-w-3xl">
+                        <p className="text-[11px] sm:text-xs uppercase tracking-widest text-white/40 font-bold mb-4">
                             Works out of the box with OAuth 2.1 or scoped API keys
                         </p>
-                        <div className="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm font-semibold text-white/75">
+                        <div className="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-semibold text-white/75">
                             {['Claude Mobile & Web', 'ChatGPT', 'Claude Code', 'Cursor', 'OpenCode', 'T3 Code', 'Any MCP Client'].map((client) => (
                                 <span
                                     key={client}
@@ -172,30 +177,30 @@ export default function Landing() {
                 <LandingLivePreview />
 
                 {/* Flagship MCP Workflow Showcase */}
-                <div className="max-w-7xl mx-auto mb-20">
-                    <div className="glass-card-blue p-8 md:p-12 border border-green/25 rounded-3xl relative overflow-hidden">
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
-                            <div className="space-y-5">
+                <div className="max-w-7xl mx-auto mb-16 sm:mb-20">
+                    <div className="glass-card-blue p-5 sm:p-8 md:p-12 border border-green/25 rounded-3xl relative overflow-hidden">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-10 items-center">
+                            <div className="space-y-4 sm:space-y-5">
                                 <span className="inline-block px-3 py-1 bg-green/20 text-green rounded-full text-xs font-black uppercase tracking-wider border border-green/30">
                                     No Open Banking? No Problem.
                                 </span>
-                                <h2 className="text-3xl md:text-4xl font-black text-white leading-tight">
+                                <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-white leading-tight">
                                     Snap a receipt. Drop a PDF. <br />
                                     <span className="text-green">Your agent handles the rest.</span>
                                 </h2>
-                                <p className="text-white/75 text-base md:text-lg leading-relaxed">
+                                <p className="text-white/75 text-sm sm:text-base md:text-lg leading-relaxed">
                                     Instead of bolting a gimmicky chatbot onto a website or forcing you to hand over bank passwords,
                                     CashCat exposes <strong className="text-white">every action in the UI</strong> through a standard Streamable HTTP MCP server at{' '}
-                                    <code className="text-green bg-black/40 px-2 py-0.5 rounded text-sm">cashcat.app/api/mcp</code>.
+                                    <code className="text-green bg-black/40 px-2 py-0.5 rounded text-xs sm:text-sm break-all">cashcat.app/api/mcp</code>.
                                 </p>
                                 <ul className="space-y-2.5 text-sm md:text-base text-white/80">
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
-                                        <span><strong>1-Click OAuth 2.1</strong> in Claude Mobile &amp; ChatGPT — zero config files</span>
+                                        <span><strong>1-Click OAuth 2.1</strong> in Claude Mobile &amp; ChatGPT with zero config files</span>
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
-                                        <span><strong>33 full-parity tools</strong>: split receipts, recurring bills, bulk statements, budgets, transfers &amp; reconciliation</span>
+                                        <span><strong>33 built-in tools</strong>: split receipts, recurring bills, bulk statements, budgets, transfers &amp; reconciliation</span>
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
@@ -205,23 +210,28 @@ export default function Landing() {
                             </div>
 
                             {/* Simulated clean MCP trace card */}
-                            <div className="bg-black/50 border border-white/15 rounded-2xl p-5 font-mono text-xs sm:text-sm space-y-3 shadow-2xl">
-                                <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                                    <span className="text-white/50">claude-mobile &rarr; cashcat.app/api/mcp</span>
-                                    <span className="px-2 py-0.5 rounded bg-green/20 text-green text-[11px] font-bold">OAuth 2.1</span>
-                                </div>
-                                <div className="p-3 rounded-xl bg-white/[.04] border border-white/10 text-white/90">
-                                    <span className="text-white/40 block text-[11px] mb-1">YOU + PHOTO</span>
+                            <div className="bg-black/50 border border-white/15 rounded-2xl p-4 sm:p-5 text-xs sm:text-sm space-y-3 shadow-2xl">
+                                <div className="p-3.5 rounded-xl bg-white/[.04] border border-white/10 text-white/90 leading-relaxed">
+                                    <span className="text-white/40 block text-[11px] font-semibold tracking-wider mb-1">YOU + PHOTO</span>
                                     &ldquo;Log this Sainsbury&apos;s receipt (£34.80) and check how much Groceries budget I have left.&rdquo;
                                 </div>
-                                <div className="p-3 rounded-xl bg-green/[.07] border border-green/25 text-green space-y-1">
-                                    <div className="text-white/50 text-[11px]">MCP TOOL CALLS</div>
-                                    <div>&rarr; cashcat_suggest_category(&quot;Sainsbury&apos;s&quot;) &rarr; Groceries (high)</div>
-                                    <div>&rarr; cashcat_create_transaction(£34.80, &quot;Groceries&quot;, duplicate: none)</div>
-                                    <div>&rarr; cashcat_get(&quot;categories/budget-left&quot;)</div>
+                                <div className="p-3.5 rounded-xl bg-green/[.07] border border-green/25 text-green space-y-2">
+                                    <div className="text-white/50 text-[11px] font-semibold tracking-wider">MCP TOOL CALLS</div>
+                                    <div className="space-y-1.5 font-mono text-xs break-words leading-relaxed">
+                                        <div className="pl-2.5 border-l-2 border-green/40">
+                                            cashcat_suggest_category(&quot;Sainsbury&apos;s&quot;)
+                                            <span className="text-white/60 block sm:inline sm:ml-2">Groceries (high)</span>
+                                        </div>
+                                        <div className="pl-2.5 border-l-2 border-green/40">
+                                            cashcat_create_transaction(£34.80, &quot;Groceries&quot;, duplicate: none)
+                                        </div>
+                                        <div className="pl-2.5 border-l-2 border-green/40">
+                                            cashcat_get(&quot;categories/budget-left&quot;)
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="p-3 rounded-xl bg-white/[.04] border border-white/10 text-white/85">
-                                    <span className="text-white/40 block text-[11px] mb-1">YOUR AGENT</span>
+                                <div className="p-3.5 rounded-xl bg-white/[.04] border border-white/10 text-white/85 leading-relaxed">
+                                    <span className="text-white/40 block text-[11px] font-semibold tracking-wider mb-1">YOUR AGENT</span>
                                     Logged <strong className="text-white">£34.80 at Sainsbury&apos;s</strong> under{' '}
                                     <strong className="text-green">Groceries</strong> (flagged for review). You have{' '}
                                     <strong className="text-green">£142.20 left</strong> in Groceries this month.
@@ -442,10 +452,10 @@ export default function Landing() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16 max-w-5xl mx-auto">
                     {/* Free Tier */}
-                    <div className="glass-card-blue p-8 flex flex-col h-full border border-white/10 relative overflow-hidden group">
+                    <div className="glass-card-blue p-6 sm:p-8 flex flex-col h-full border border-white/10 relative overflow-hidden group">
                         <div className="mb-8">
                             <h3 className="text-3xl font-bold text-white mb-2">Free</h3>
-                            <p className="text-white/60 mb-6">Everything you need — including Bring Your Own AI.</p>
+                            <p className="text-white/60 mb-6">Everything you need, including Bring Your Own AI.</p>
                             <div className="text-5xl font-black text-white">
                                 £0<span className="text-xl text-white/50 font-normal">/forever</span>
                             </div>
@@ -465,7 +475,7 @@ export default function Landing() {
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                                 <span className="text-white/90">
-                                    <strong className="text-green">Unlimited CSV &amp; JSON Imports and Exports</strong> — never paywalled
+                                    <strong className="text-green">Unlimited CSV &amp; JSON Imports and Exports</strong> (never paywalled)
                                 </span>
                             </li>
                             <li className="flex items-start gap-3">

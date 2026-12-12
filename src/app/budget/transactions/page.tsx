@@ -1159,7 +1159,7 @@ export default function Transactions() {
                                             {reviewCount} AI-logged transaction{reviewCount === 1 ? '' : 's'} waiting for review
                                         </p>
                                         <p className="text-xs text-white/60">
-                                            Added via MCP — double-check categories or clear the review queue.
+                                            Added via MCP. Double-check categories or clear the review queue.
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">

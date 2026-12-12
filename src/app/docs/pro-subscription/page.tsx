@@ -31,10 +31,10 @@ export default function ProSubscriptionDocs() {
             </div>
 
             <h2 className="text-2xl font-bold mb-4">What's in the Free Tier?</h2>
-            <p className="mb-4 text-white/80">Every essential piece of our zero-based budgeting engine — plus our full MCP server — is completely free forever. This includes:</p>
+            <p className="mb-4 text-white/80">Every essential piece of our zero-based budgeting engine, plus our full MCP server, is completely free forever. This includes:</p>
             <ul className="mb-8 text-white/80 space-y-2">
                 <li><strong>Full Read &amp; Write MCP Server &amp; REST API</strong> (connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code for free via OAuth 2.1 or scoped API keys).</li>
-                <li><strong>Unlimited CSV &amp; JSON Imports and Exports</strong> — your data is always yours, never paywalled.</li>
+                <li><strong>Unlimited CSV &amp; JSON Imports and Exports</strong>: your data is always yours, never paywalled.</li>
                 <li>Full zero-based budgeting (give every penny a job) with recurring &amp; split transactions.</li>
                 <li>Tracking across up to 4 accounts (checking, savings, credit cards).</li>
                 <li>Budgeting for future months and rollovers.</li>
@@ -67,7 +67,7 @@ export default function ProSubscriptionDocs() {
             </p>
             <ul className="mb-12 text-white/80">
                 <li>Sign in (or create a free account) at <Link href="/login" className="text-green hover:underline">cashcat.app/login</Link>.</li>
-                <li>Upgrade from within the app — look for the Pro upgrade prompts or visit your account settings.</li>
+                <li>Upgrade from within the app using the Pro upgrade prompts or your account settings.</li>
                 <li>Manage your subscription or billing via <Link href="https://pro.cashcat.app" className="text-green hover:underline">pro.cashcat.app</Link>.</li>
             </ul>
 
@@ -76,7 +76,7 @@ export default function ProSubscriptionDocs() {
             <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-6 mb-6">
                 <h3 className="text-lg font-bold text-yellow-400 mb-2 mt-0">Purchased Pro before creating an account?</h3>
                 <p className="text-white/80 text-sm mb-3">
-                    CashCat Pro must be purchased while signed in so that your subscription can be linked to your account. If you completed a Lemon Squeezy checkout without being logged in first, don't worry — your purchase is not lost.
+                    CashCat Pro must be purchased while signed in so that your subscription can be linked to your account. If you completed a Lemon Squeezy checkout without being logged in first, don&apos;t worry: your purchase is not lost.
                 </p>
                 <p className="text-white/80 text-sm mb-4">
                     Simply get in touch and we'll manually attach your purchase to your account straight away. Please include the email address you used during checkout.

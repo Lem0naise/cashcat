@@ -10,12 +10,13 @@ import Sidebar from '@/app/components/sidebar';
 import MobileNav from '@/app/components/mobileNav';
 import ProtectedRoute from '@/app/components/protected-route';
 import { createClient } from '@/app/utils/supabase';
+import { copyToClipboard } from '@/lib/clipboard';
 
 const EXAMPLE_PROMPTS = [
     {
         title: 'Log a Split Receipt Photo',
         badge: 'Receipts',
-        prompt: 'Here is a photo of my supermarket receipt. Split the food items into Groceries and the toiletries into Household using cashcat_create_transaction with splits[], preview with dry_run=true first, then log it.',
+        prompt: "Here's a photo of my supermarket receipt. Split the food items into Groceries and the toiletries into Household, show me a preview first, then log it to CashCat.",
     },
     {
         title: 'Set Up Recurring Bills',
@@ -25,22 +26,22 @@ const EXAMPLE_PROMPTS = [
     {
         title: 'Import a Bank Statement',
         badge: 'Statements',
-        prompt: 'Parse the transactions from this bank statement screenshot/PDF. Preview them with cashcat_bulk_create_transactions (dry_run=true, skip_duplicates=true) so I can confirm before importing.',
+        prompt: 'Read the transactions from this bank statement PDF or screenshot. Show me a preview first and skip any duplicates before importing them into CashCat.',
     },
     {
         title: 'Monthly Budget Check-In',
         badge: 'Budgeting',
-        prompt: 'Run my CashCat financial overview for this month. Show me any overspent categories and suggest cashcat_move_budget transfers from surplus categories to cover them.',
+        prompt: 'Review my CashCat budget for this month. Show me any overspent categories and suggest moving money from categories with money left over to cover them.',
     },
     {
         title: 'Reconcile Bank Balance',
         badge: 'Reconcile',
-        prompt: 'My Monzo current account shows £1,245.50 today. Reconcile it against CashCat with cashcat_reconcile_account and help me find any missing transactions if there is a difference.',
+        prompt: "My Monzo current account shows £1,245.50 today. Compare it against CashCat and help me find any missing transactions if there's a difference.",
     },
     {
         title: 'Review AI & Auto-Logged Transactions',
         badge: 'Review',
-        prompt: 'List any CashCat transactions where needs_review=true so I can double-check categories and mark them reviewed.',
+        prompt: 'Show me any CashCat transactions waiting for review so I can double-check their categories and mark them reviewed.',
     },
 ];
 
@@ -111,6 +112,7 @@ export default function ConnectAiPage() {
     const [grants, setGrants] = useState<OAuthGrant[]>([]);
     const [grantsLoading, setGrantsLoading] = useState(true);
     const [grantsAvailable, setGrantsAvailable] = useState(true);
+    const [urlCopied, setUrlCopied] = useState(false);
 
     const mcpUrl =
         typeof window !== 'undefined' && !isNative
@@ -180,9 +182,17 @@ export default function ConnectAiPage() {
         };
     }, [supabase]);
 
-    const copyText = (text: string, message = 'Copied!') => {
-        navigator.clipboard.writeText(text);
-        toast.success(message);
+    const copyText = async (text: string, message = 'Copied!', isEndpoint = false) => {
+        const ok = await copyToClipboard(text);
+        if (ok) {
+            toast.success(message);
+            if (isEndpoint) {
+                setUrlCopied(true);
+                setTimeout(() => setUrlCopied(false), 2000);
+            }
+        } else {
+            toast.error('Could not copy automatically. Please select and copy manually.');
+        }
     };
 
     const handleRevokeGrant = async (clientId: string, clientName: string) => {
@@ -225,29 +235,17 @@ export default function ConnectAiPage() {
                     toastOptions={{ style: { background: '#222', color: '#fff' } }}
                 />
 
-                <main className="pt-[env(safe-area-inset-top)] md:pt-16 pb-28 md:pb-12 p-6 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
-                    <div className="max-w-5xl mx-auto space-y-6 mt-3 md:mt-6">
+                <main className="pt-[env(safe-area-inset-top)] md:pt-16 pb-36 md:pb-12 px-4 sm:px-6 pt-4 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
+                    <div className="max-w-5xl mx-auto space-y-6 mt-2 md:mt-6">
                         {/* Header Banner */}
-                        <div className="glass-card-blue p-6 sm:p-8 rounded-2xl border border-green/25 relative overflow-hidden">
-                            <div className="flex flex-wrap items-center gap-2 mb-3">
-                                <span className="px-2.5 py-0.5 rounded-full bg-green text-black text-xs font-black uppercase tracking-wider">
-                                    MCP Server v2 · Free
-                                </span>
-                                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
-                                    OAuth 2.1 + Scoped Keys
-                                </span>
-                                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
-                                    33 Tools · Full UI Parity
-                                </span>
-                            </div>
-
-                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-2">
+                        <div className="glass-card-blue p-5 sm:p-8 rounded-2xl border border-green/25 relative overflow-hidden">
+                            <h1 className="text-2xl sm:text-4xl font-black tracking-tight mb-2">
                                 Connect Your AI Agent
                             </h1>
-                            <p className="text-white/70 text-sm sm:text-base max-w-2xl leading-relaxed mb-6">
+                            <p className="text-white/70 text-sm sm:text-base max-w-2xl leading-relaxed mb-5 sm:mb-6">
                                 Snap a photo of a receipt, drop a bank PDF, or ask for a monthly review in{' '}
                                 <strong className="text-white">Claude, ChatGPT, Cursor, OpenCode, or T3 Code</strong>.
-                                Your agent can read and manage everything in your CashCat budget — completely free, no bank logins required.
+                                Your agent can read and manage everything in your CashCat budget, completely free with no bank logins required.
                             </p>
 
                             {/* One-click MCP URL copy bar */}
@@ -256,16 +254,17 @@ export default function ConnectAiPage() {
                                     <div className="text-[11px] font-bold uppercase tracking-wider text-white/45 mb-0.5">
                                         CashCat Remote MCP Endpoint (Streamable HTTP)
                                     </div>
-                                    <div className="font-mono text-sm sm:text-base text-green truncate">
+                                    <div className="font-mono text-xs sm:text-base text-green break-all sm:truncate select-all">
                                         {mcpUrl}
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 shrink-0">
                                     <button
-                                        onClick={() => copyText(mcpUrl, 'MCP URL copied!')}
+                                        type="button"
+                                        onClick={() => copyText(mcpUrl, 'MCP URL copied!', true)}
                                         className="px-4 py-2 bg-green text-black font-bold rounded-lg text-sm hover:bg-green-dark transition-colors"
                                     >
-                                        Copy URL
+                                        {urlCopied ? 'Copied!' : 'Copy URL'}
                                     </button>
                                     <Link
                                         href="/docs/mcp"
@@ -317,7 +316,7 @@ export default function ConnectAiPage() {
                                     <p className="text-sm text-white/75 leading-relaxed">
                                         Best for <strong className="text-white">Claude Mobile</strong> (snapping receipt photos on the go),{' '}
                                         <strong className="text-white">Claude.ai</strong>, and{' '}
-                                        <strong className="text-white">ChatGPT</strong>. No manual keys needed — CashCat supports automatic OAuth 2.1 discovery.
+                                        <strong className="text-white">ChatGPT</strong>. No manual keys needed because CashCat supports automatic OAuth 2.1 discovery.
                                     </p>
 
                                     <ol className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
@@ -445,7 +444,7 @@ export default function ConnectAiPage() {
                                                 <li>Add Trigger: <strong>Device Events &rarr; Notification &rarr; Notification Received</strong> &rarr; select <strong>Monzo</strong>, <strong>Starling Bank</strong>, <strong>Chase</strong>, or <strong>Revolut</strong>.</li>
                                                 <li>Add Action: <strong>Web Interactions &rarr; HTTP Request</strong> &rarr; <strong>POST</strong> <code className="text-green">{txApiUrl}</code>.</li>
                                                 <li>Add Headers: <code>Content-Type: application/json</code> and <code>Authorization: Bearer cc_live_...</code>.</li>
-                                                <li>Paste the body below — <strong>no regex needed</strong>; CashCat parses amounts, vendors &amp; refunds server-side!</li>
+                                                <li>Paste the body below (<strong>no regex needed</strong>; CashCat parses amounts, vendors, and refunds server-side).</li>
                                             </ol>
                                             <div className="flex items-center justify-between text-[11px] text-white/50 pt-1">
                                                 <span className="uppercase font-semibold">MacroDroid Body (click to copy)</span>
@@ -559,9 +558,9 @@ export default function ConnectAiPage() {
 
                         {/* Supported Tool Overview */}
                         <details className="p-5 bg-white/[.02] rounded-2xl border border-white/10">
-                            <summary className="cursor-pointer font-semibold text-sm text-white/90 flex items-center justify-between">
-                                <span>See all 33 supported MCP tools (Full UI Parity)</span>
-                                <span className="text-xs text-green">Expand</span>
+                            <summary className="cursor-pointer font-semibold text-sm text-white/90 flex items-center justify-between gap-2">
+                                <span>See all 33 supported MCP tools</span>
+                                <span className="text-xs text-green shrink-0">Expand</span>
                             </summary>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-white/10">
                                 {TOOL_GROUPS.map((group) => (

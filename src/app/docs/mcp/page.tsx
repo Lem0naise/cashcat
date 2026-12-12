@@ -79,9 +79,9 @@ export default function McpDocsPage() {
                     </span>
                 </div>
                 <h1 className="text-4xl font-black mb-3">Connect Your AI Agent (MCP)</h1>
-                <p className="text-xl text-white/70 leading-relaxed">
+                <p className="text-lg sm:text-xl text-white/70 leading-relaxed">
                     CashCat ships a full read &amp; write <strong>Model Context Protocol (MCP)</strong> server at{' '}
-                    <code className="text-green">https://cashcat.app/api/mcp</code> — completely free for every user.
+                    <code className="text-green break-all">https://cashcat.app/api/mcp</code>, completely free for every user.
                     Snap receipts, parse bank statements, and manage your entire zero-based budget using your own AI client.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
@@ -149,7 +149,7 @@ export default function McpDocsPage() {
             </section>
 
             <section className="space-y-5">
-                <h2 className="text-2xl font-bold text-green">All 33 Tools (Full UI Parity)</h2>
+                <h2 className="text-2xl font-bold text-green">All 33 Supported Tools</h2>
                 <p className="text-white/75">
                     Every tool accepts human-readable names (<code>category_name</code>, <code>account_name</code>, <code>group_name</code>)
                     as well as UUIDs, and mutating tools support <code>dry_run: true</code> previews and MCP safety annotations.
@@ -162,7 +162,7 @@ export default function McpDocsPage() {
                             <ul className="space-y-2.5 text-sm">
                                 {cat.items.map((item) => (
                                     <li key={item.name} className="text-white/75">
-                                        <code className="text-green font-mono font-semibold">{item.name}</code> — {item.desc}
+                                        <code className="text-green font-mono font-semibold">{item.name}</code>: {item.desc}
                                     </li>
                                 ))}
                             </ul>
@@ -177,20 +177,20 @@ export default function McpDocsPage() {
                     <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2">
                         <h3 className="font-bold text-white">MCP Prompts</h3>
                         <ul className="space-y-1.5 text-white/75 font-mono text-xs">
-                            <li><span className="text-green">log-receipt</span> — extract, categorize, dedupe &amp; log a receipt</li>
-                            <li><span className="text-green">import-statement</span> — batch import PDF/screenshot statements</li>
-                            <li><span className="text-green">monthly-check-in</span> — audit budget &amp; cover overspending</li>
-                            <li><span className="text-green">reconcile-bank</span> — compare bank app balance vs CashCat</li>
-                            <li><span className="text-green">setup-budget</span> — build a zero-based budget from scratch</li>
+                            <li><span className="text-green">log-receipt</span>: extract, categorize, dedupe &amp; log a receipt</li>
+                            <li><span className="text-green">import-statement</span>: batch import PDF/screenshot statements</li>
+                            <li><span className="text-green">monthly-check-in</span>: audit budget &amp; cover overspending</li>
+                            <li><span className="text-green">reconcile-bank</span>: compare bank app balance vs CashCat</li>
+                            <li><span className="text-green">setup-budget</span>: build a zero-based budget from scratch</li>
                         </ul>
                     </div>
                     <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2">
                         <h3 className="font-bold text-white">Live MCP Resources</h3>
                         <ul className="space-y-1.5 text-white/75 font-mono text-xs">
-                            <li><span className="text-green">cashcat://budget/current</span> — current month overview</li>
-                            <li><span className="text-green">cashcat://accounts</span> — accounts &amp; current balances</li>
-                            <li><span className="text-green">cashcat://categories</span> — groups &amp; categories</li>
-                            <li><span className="text-green">cashcat://settings</span> — currency &amp; preferences</li>
+                            <li><span className="text-green">cashcat://budget/current</span>: current month overview</li>
+                            <li><span className="text-green">cashcat://accounts</span>: accounts &amp; current balances</li>
+                            <li><span className="text-green">cashcat://categories</span>: groups &amp; categories</li>
+                            <li><span className="text-green">cashcat://settings</span>: currency &amp; preferences</li>
                         </ul>
                     </div>
                 </div>
@@ -200,7 +200,7 @@ export default function McpDocsPage() {
                 <h2 className="text-2xl font-bold text-green">Option 3: Real-Time Mobile Auto-Log (Apple Pay &amp; Android)</h2>
                 <p className="text-white/75 leading-relaxed">
                     <code>POST /api/v1/transactions</code> accepts Apple Pay Shortcut fields (<code>merchant</code>, <code>amount</code>, <code>card</code>, <code>date</code>)
-                    and raw Android bank push notifications (<code>notification_text</code>, <code>notification_title</code>) — automatically stripping currency symbols,
+                    and raw Android bank push notifications (<code>notification_text</code>, <code>notification_title</code>), automatically stripping currency symbols,
                     matching categories &amp; accounts, and flagging entries for quick review.
                 </p>
 
@@ -266,7 +266,7 @@ export default {
                     <li>Transactions created via MCP are tagged with an <code>MCP</code> badge and flagged for quick review in your Transactions tab.</li>
                     <li>Duplicate detection automatically checks nearby dates, amounts, and normalized vendor names before inserting.</li>
                     <li>Destructive tools (deletes) are marked with MCP <code>destructiveHint: true</code> so AI clients prompt for confirmation.</li>
-                    <li>Read-only API keys cannot invoke any write tools — enforced server-side.</li>
+                    <li>Read-only API keys cannot invoke any write tools (enforced server-side).</li>
                 </ul>
             </section>
         </article>
