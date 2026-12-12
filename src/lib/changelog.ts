@@ -19,33 +19,47 @@ export interface Major {
 // Hierarchical changelog data
 export const changelog: Major[] = [
     {
+        version: "1",
+        minors: [{
+            version: "0",
+            patches: [{
+                version: "1.0.0",
+                date: "December 12, 2026",
+                description: "CashCat 1.0 brings zero-based budgeting, statement imports and your AI assistant together. You can use every core budgeting feature without connecting your bank.",
+                features: [
+                    "Connect a trusted AI assistant for free, or use a read-only key for spending reports.",
+                    "Preview statement imports and check for duplicate payments and transfers before saving.",
+                    "Review payments one at a time or correct matching unreviewed payments from the same vendor.",
+                    "Split receipts across categories, schedule bills and carry unspent money forward.",
+                    "Choose CashTiger for unlimited accounts and advanced analytics at £2.99 a month or £29.99 a year.",
+                ],
+                bugfixes: [
+                    "Load More now shows payments and transfers together without changing the monthly total.",
+                    "Fixed sign-in for assistants that use CashCat’s recommended OAuth scopes.",
+                ],
+            }],
+        }],
+    },
+    {
         version: "0",
         minors: [
             {
                 version: "15",
-                patches: [
-                    {
-                        version: "0.15.0",
-                        date: "December 12, 2026",
-                        description: "CashCat goes MCP-first: connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code directly to your budget with full read & write parity.",
-                        features: [
-                            "Free read & write Streamable HTTP MCP server (/api/mcp) with tools, prompts, and live resources",
-                            "One-click OAuth 2.1 auto-discovery for Claude Mobile, Claude Web, and ChatGPT plus scoped Personal API Keys",
-                            "New Connect AI hub (/connect) with copy-ready configs, prompt templates, and Apple Pay / Android MacroDroid auto-log guides",
-                            "Guided Review Queue for MCP and auto-logged transactions with optional corrections for matching payments",
-                            "Recurring & scheduled transactions (UI, REST API, and MCP) with skip-next and idempotent auto-posting",
-                            "Multi-category split receipts across the UI, REST API, and MCP",
-                            "Upgraded bulk statement import: up to 1,000 rows per batch, ±3-day settlement duplicate detection, internal transfer detection, uncategorized fallback, and idempotency keys",
-                            "Free unlimited CSV and JSON imports & exports (removed free-tier limits)",
-                            "Account reconciliation balance adjustments for investment and savings accounts",
-                        ],
-                        bugfixes: [
-                            "Fixed duplicate detection confidence scoring for bank settlement dates shifted by 1 to 3 days",
-                            "Paginated account balance queries past 1,000 transactions so high-volume accounts stay accurate",
-                            "Normalized all cashcat_get MCP responses to use the data field",
-                        ]
-                    }
-                ]
+                patches: [{
+                    version: "0.15.0",
+                    date: "December 12, 2026",
+                    description: "The web release leading up to CashCat 1.0.",
+                    features: [
+                        "Added Connect AI, guided transaction review, recurring payments and split receipts.",
+                        "Made CSV imports and CSV or JSON exports unlimited on the free plan.",
+                        "Added account balance adjustments and support for up to 1,000 transactions per API import.",
+                    ],
+                    bugfixes: [
+                        "Improved duplicate matching when purchase and settlement dates differ by up to three days.",
+                        "Fixed balance calculations for accounts with more than 1,000 transactions.",
+                        "Standardised cashcat_get responses to use the data field.",
+                    ],
+                }],
             },
             {
                 version: "14",

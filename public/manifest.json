@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
-  "version": "2",
+  "version": "1.0.0",
   "icons": [
     {
       "src": "/favicons/ccpwa72.png?v=3",

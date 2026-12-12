@@ -32,7 +32,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
-Apply the SQL migrations in `supabase/migrations/` to your Supabase project, then start the dev server:
+Use a development database with the existing CashCat schema. The files in `supabase/migrations/` are incremental and expect core tables such as `transactions` and `accounts` to exist. Apply any outstanding migrations in order, then start the dev server:
 
 ```bash
 npm run dev

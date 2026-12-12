@@ -1,56 +1,81 @@
-# [CashCat — Zero-Based Budgeting for Humans & Their AI Agents](https://cashcat.app)
+<p align="center">
+  <img src="public/logo.png" width="88" alt="">
+</p>
 
-**CashCat** is an open-source, **MCP-first** zero-based budgeting app built for people who want total control over their money.
+# CashCat
 
-Banks locked down Open Banking for indie developers—so we built a **free, full read & write Streamable HTTP MCP server** (`https://cashcat.app/api/mcp`) with **OAuth 2.1 auto-discovery** instead. Snap a photo of a receipt in Claude Mobile, drop a bank statement PDF into ChatGPT, or run monthly check-ins from Cursor / OpenCode / T3 Code—with zero bank logins and full control.
+**Open-source zero-based budgeting for you and your AI agent.**
 
----
+Give every penny a job, carry unspent money into next month, and track spending without connecting your bank. Use CashCat on its own or connect an AI assistant you trust through the Model Context Protocol (MCP).
 
-## Features
+[Try the interactive demo](https://cashcat.app/learn) · [Create a free budget](https://cashcat.app/signup) · [Connect AI](https://cashcat.app/connect) · [Read the docs](https://cashcat.app/docs)
 
-* **Free Read & Write MCP Server (28 Tools — Full UI Parity):**
-  * **OAuth 2.1 Auto-Discovery** (`/.well-known/oauth-protected-resource` + `/oauth/consent`) for one-click connections in Claude & ChatGPT
-  * **Scoped Personal API Keys** (`read` vs `read_write`) for Claude Code, Cursor, OpenCode, T3 Code, and scripts
-  * **Receipt & Statement Workflows:** auto-categorization (`cashcat_suggest_category`), batch imports with built-in duplicate detection (`cashcat_bulk_create_transactions`), `dry_run` previews, `idempotency_key`, and a 1-tap **Needs Review** queue in the UI
-  * **Complete Budget Control:** transactions, transfers, budget assignments & moves, accounts, groups, categories, vendors, vendor rules, bank reconciliations, monthly notes, and settings
-* **Zero-Based Budgeting Engine:** give every penny a job, automatic unspent rollover, auto-cascading edits across months
-* **Multi-Account Tracking, Transfers & Reconciliation**
-* **Rich Analytics & CSV/JSON Export:** net worth, spending breakdowns, and Money Flow Sankey diagrams
-* **Web, PWA & Capacitor Mobile Shell**
+## From a receipt to a balanced budget
 
----
+You spent £48 at the supermarket. £13 was for cleaning supplies. The rest was groceries. In CashCat you can split the receipt yourself, or ask a connected assistant:
 
-## Quickstart: Connect Your AI Agent
+> I spent £48 at the supermarket today. Put £13 in Household and the rest in Groceries. Show me the split before saving.
 
-1. Sign up free at [cashcat.app](https://cashcat.app) and open **Connect AI** (`/connect`).
-2. **Claude / ChatGPT (OAuth 2.1):** Add `https://cashcat.app/api/mcp` as a custom MCP connector and click **Allow Access**.
-3. **Claude Code / CLI:**
-   ```bash
-   claude mcp add --transport http cashcat https://cashcat.app/api/mcp \
-     --header "Authorization: Bearer cc_live_YOUR_API_KEY"
-   ```
-4. Full MCP docs, tool reference, and prompt templates: [docs/mcp.md](docs/mcp.md) (or `/docs/mcp` on the web).
+Check the preview for **£35 in Groceries** and **£13 in Household**. Once saved, both parts count towards the right categories. You can review the purchase alongside the rest of your transactions.
 
----
+## What you can do
 
-## Philosophy
+| Task | How CashCat helps |
+| --- | --- |
+| Plan payday | Assign the money you have to bills, everyday spending and savings. Unspent amounts roll forward. |
+| Catch up on statements | Import a CSV, check likely duplicates and spot transfers between your own accounts. |
+| Fix a recurring mistake | Correct a category once and optionally apply it to other unreviewed payments from that vendor. Reviewed purchases stay as they were. |
+| Track upcoming bills | Schedule recurring transactions, skip an occurrence or post it when due. |
+| Check your balances | Compare your records with a statement and preview a balance adjustment. |
+| Take your records with you | Export your data as CSV or JSON. |
 
-* **Every penny has a purpose** — assign all income into categories with clear intention
-* **Money you don't spend rolls forward** — seamlessly carry unspent amounts into future months
-* **Bring Your Own Agent** — no forced website chatbot, no selling your data, no bank passwords required
-* **Open Source (AGPL-3.0)** — inspect it, self-host it, or contribute
+## Connect an assistant
 
----
+1. Sign in and open [Connect AI](https://cashcat.app/connect).
+2. In a client that supports remote MCP over Streamable HTTP, add `https://cashcat.app/api/mcp`.
+3. Review the requested permissions and approve the connection. For a reporting-only integration, create a **read-only API key** instead and use a client that supports bearer authentication.
 
-## Contributing
+Try asking:
 
-Pull requests, issues, and MCP tool suggestions are welcome!
+> Which categories am I close to overspending in this month?
 
-* [Join our Discord server](https://discord.gg/C9mYnEdAQA)
-* Report bugs or request features via GitHub Issues
+> Preview this statement import. Flag possible duplicates and transfers, and wait for me to approve it.
 
----
+OAuth grants read and write access. Asking for a preview is an instruction to your assistant. A read-only key enforces the restriction at the server. Only connect clients you trust with your financial data.
 
-## License
+[Integration guide](docs/mcp.md) · [MCP reference](https://cashcat.app/docs/mcp) · [REST API](https://cashcat.app/docs/api)
 
-This project is licensed under AGPL 3.0. See the [LICENSE](LICENSE) file for details.
+## Free and paid features
+
+**Free** includes zero-based budgeting, up to four accounts, recurring transactions, receipt splits, unlimited imports and exports, and read/write MCP and REST API access.
+
+**CashTiger** adds unlimited accounts and advanced analytics, including the Money Flow diagram. It costs £2.99 monthly or £29.99 yearly. [Compare plans](https://cashcat.app/docs/pro-subscription).
+
+## Development
+
+CashCat uses Next.js, TypeScript, Supabase and TanStack Query. Capacitor packages the mobile apps.
+
+Use Node.js 22 and npm. With a development Supabase project configured as described in [Contributing](CONTRIBUTING.md), run:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000). The repository contains incremental migrations and does not yet include a complete bootstrap schema for an empty Supabase project.
+
+Before opening a pull request, run:
+
+```sh
+npx tsc --noEmit
+npx vitest run
+npm run build
+```
+
+## Get involved
+
+[Report an issue](https://github.com/Lem0naise/cashcat/issues) · [Join Discord](https://discord.gg/C9mYnEdAQA) · [Update history](https://cashcat.app/updates)
+
+Use fictional transactions in bug reports. Keep bank statements, account identifiers and credentials private. Follow the [security policy](SECURITY.md) to report a vulnerability.
+
+CashCat is licensed under the [GNU Affero General Public License v3.0](LICENSE).

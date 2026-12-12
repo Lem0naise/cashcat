@@ -42,16 +42,11 @@ export default function Updates() {
                     <div className="space-y-16">
                         {changelog.map((major) => (
                             <div key={major.version} className="space-y-12">
-                                {/* Major Version Header (Optional if purely organizing) */}
-                                {/* <h2 className="text-3xl font-bold text-white border-b border-white/10 pb-4">
-                                    Version 0
-                                </h2> */}
-
                                 {major.minors.map((minor) => (
                                     <div key={minor.version} className="space-y-6">
                                         <div className="flex items-center gap-4">
                                             <h3 className="text-2xl font-bold text-white/90">
-                                                v0.{minor.version}
+                                                v{major.version}.{minor.version}
                                             </h3>
                                             <div className="h-px bg-white/10 flex-grow"></div>
                                         </div>
