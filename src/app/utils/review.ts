@@ -11,3 +11,12 @@ export function matchingPayments(current: ReviewRow, rows: ReviewRow[]) {
             !row.vendor_id && name && name === row.vendor?.trim().toLowerCase())
     ).map(row => row.id);
 }
+
+export function reviewBatch(rows: (ReviewRow & { category_id?: string | null })[], selection?: string) {
+    const current = rows[0];
+    const categoryId = selection ?? current?.category_id;
+    return {
+        categoryId,
+        matches: current && categoryId ? matchingPayments(current, rows) : [],
+    };
+}

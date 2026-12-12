@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TransactionWithDetails } from '../hooks/useTransactions';
 import { useCategories } from '../hooks/useCategories';
 import { createClient } from '../utils/supabase';
-import { matchingPayments } from '../utils/review';
+import { reviewBatch } from '../utils/review';
 import { formatCurrency } from './charts/utils';
 import { trackEvent } from '@/lib/analytics';
 
@@ -25,7 +25,8 @@ export default function ReviewQueue({ rows, onClose }: { rows: TransactionWithDe
     }, []);
 
     const changed = selection !== undefined && selection !== (current?.category_id || '');
-    const matches = changed ? matchingPayments(current, queue) : [];
+    const { categoryId, matches } = reviewBatch(queue, selection);
+    const categoryName = categories.find(cat => cat.id === categoryId)?.name ?? current?.categories?.name;
     const vendor = current?.vendors?.name || current?.vendor || 'Unknown vendor';
 
     function advance(ids: string[]) {
@@ -43,7 +44,7 @@ export default function ReviewQueue({ rows, onClose }: { rows: TransactionWithDe
             const { data, error } = await createClient().rpc('review_transactions', {
                 p_current: current.id,
                 p_ids: all ? matches : [],
-                p_category: changed ? selection! : null,
+                p_category: all || changed ? categoryId! : null,
             });
             if (error) throw error;
             const updated = data ?? [];
@@ -89,8 +90,10 @@ export default function ReviewQueue({ rows, onClose }: { rows: TransactionWithDe
                     {isError && <span role="alert">Couldn't load categories. Reopen review to retry.</span>}
                 </label>}
                 {matches.length > 0 && <>
-                    <p>Apply this category to {matches.length} other unreviewed {vendor} payments too? Previously reviewed payments stay unchanged.</p>
-                    <button className={primary} onClick={() => save(true)}>Apply and review all {matches.length + 1}</button>
+                    <p>Use {categoryName || 'this category'} for all {matches.length + 1} pending {vendor} payments? This replaces their assigned categories.</p>
+                    <button disabled={isLoading || isError} className={primary} onClick={() => save(true)}>
+                        {busy ? 'Saving…' : `Apply and review all ${matches.length + 1}`}
+                    </button>
                 </>}
                 <button disabled={current.type === 'payment' && (isLoading || isError)} className={matches.length ? 'w-full rounded-xl border border-white/20 p-3' : primary}
                     onClick={() => save(false)}>
