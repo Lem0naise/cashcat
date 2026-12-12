@@ -21,6 +21,13 @@ function getRegex(term: string): RegExp {
 // Pre-compute searchable text for better performance
 const rawDocsPages: Omit<DocPage, 'searchableText'>[] = [
   {
+    slug: 'mcp',
+    title: 'Connect Your AI Agent (MCP)',
+    description: 'Connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code to CashCat via OAuth 2.1 or scoped API keys.',
+    content: 'MCP Model Context Protocol AI agent Claude ChatGPT Cursor OpenCode T3 Code OAuth 2.1 discovery receipt photo bank statement PDF screenshot auto categorize duplicate detection dry run create transaction bulk import assign budget move budget reconcile account transfers categories groups vendors settings read write free',
+    path: '/docs/mcp'
+  },
+  {
     slug: 'getting-started',
     title: 'Quick Start',
     description: 'Get up and running with CashCat in just a few minutes.',

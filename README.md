@@ -1,64 +1,56 @@
-# [CashCat — A Better Way to Budget](https://cashcat.app)
+# [CashCat — Zero-Based Budgeting for Humans & Their AI Agents](https://cashcat.app)
 
-**CashCat** is a modern budgeting tool built for people who want to take control of their finances. We use zero-based budgeting, a proven method that helps you be intentional with every single purchase.
+**CashCat** is an open-source, **MCP-first** zero-based budgeting app built for people who want total control over their money.
 
-CashCat is currently in early access for testers.
+Banks locked down Open Banking for indie developers—so we built a **free, full read & write Streamable HTTP MCP server** (`https://cashcat.app/api/mcp`) with **OAuth 2.1 auto-discovery** instead. Snap a photo of a receipt in Claude Mobile, drop a bank statement PDF into ChatGPT, or run monthly check-ins from Cursor / OpenCode / T3 Code—with zero bank logins and full control.
 
 ---
 
 ## Features
 
-* Zero-based budgeting
-* Custom monthly goals
-* HTTP MCP endpoint for AI agent integrations
+* **Free Read & Write MCP Server (28 Tools — Full UI Parity):**
+  * **OAuth 2.1 Auto-Discovery** (`/.well-known/oauth-protected-resource` + `/oauth/consent`) for one-click connections in Claude & ChatGPT
+  * **Scoped Personal API Keys** (`read` vs `read_write`) for Claude Code, Cursor, OpenCode, T3 Code, and scripts
+  * **Receipt & Statement Workflows:** auto-categorization (`cashcat_suggest_category`), batch imports with built-in duplicate detection (`cashcat_bulk_create_transactions`), `dry_run` previews, `idempotency_key`, and a 1-tap **Needs Review** queue in the UI
+  * **Complete Budget Control:** transactions, transfers, budget assignments & moves, accounts, groups, categories, vendors, vendor rules, bank reconciliations, monthly notes, and settings
+* **Zero-Based Budgeting Engine:** give every penny a job, automatic unspent rollover, auto-cascading edits across months
+* **Multi-Account Tracking, Transfers & Reconciliation**
+* **Rich Analytics & CSV/JSON Export:** net worth, spending breakdowns, and Money Flow Sankey diagrams
+* **Web, PWA & Capacitor Mobile Shell**
 
 ---
 
-## Roadmap
+## Quickstart: Connect Your AI Agent
 
-* Automatic rollover of unspent budget
-* Funds and savings categories
-* Detailed statistics and reports
-* Transaction imports and bank integration via OpenBanking
+1. Sign up free at [cashcat.app](https://cashcat.app) and open **Connect AI** (`/connect`).
+2. **Claude / ChatGPT (OAuth 2.1):** Add `https://cashcat.app/api/mcp` as a custom MCP connector and click **Allow Access**.
+3. **Claude Code / CLI:**
+   ```bash
+   claude mcp add --transport http cashcat https://cashcat.app/api/mcp \
+     --header "Authorization: Bearer cc_live_YOUR_API_KEY"
+   ```
+4. Full MCP docs, tool reference, and prompt templates: [docs/mcp.md](docs/mcp.md) (or `/docs/mcp` on the web).
 
 ---
 
 ## Philosophy
 
-CashCat is built around these core principles:
-
 * **Every penny has a purpose** — assign all income into categories with clear intention
 * **Money you don't spend rolls forward** — seamlessly carry unspent amounts into future months
-* **Stay flexible** — edit past transactions and have your entire budget auto-cascade
-* **Full control** — no ads, no tracking, no monthly fee
+* **Bring Your Own Agent** — no forced website chatbot, no selling your data, no bank passwords required
+* **Open Source (AGPL-3.0)** — inspect it, self-host it, or contribute
 
 ---
 
 ## Contributing
 
-Pull requests, issues, and feature suggestions are welcome!
+Pull requests, issues, and MCP tool suggestions are welcome!
 
-* First, [join our discord server!](https://discord.gg/C9mYnEdAQA)
-* Report bugs via GitHub Issues
-* Suggest features via Discussions or Issues
-* Help with translations or accessibility improvements
-
----
-
-## MCP Integration
-
-CashCat now ships with an HTTP MCP endpoint at `/api/mcp` for AI agent tooling.
-
-- Deployment is automatic with normal GitHub -> Vercel flow.
-- Use your API key with `Authorization: Bearer cc_live_...`.
-- Full setup and usage examples: [docs/mcp.md](docs/mcp.md)
+* [Join our Discord server](https://discord.gg/C9mYnEdAQA)
+* Report bugs or request features via GitHub Issues
 
 ---
 
 ## License
 
 This project is licensed under AGPL 3.0. See the [LICENSE](LICENSE) file for details.
-
-
----
-

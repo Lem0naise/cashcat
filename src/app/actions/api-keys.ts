@@ -2,11 +2,13 @@
 
 import { createClient } from '@/app/utils/supabase/server';
 import { randomBytes, createHash } from 'crypto';
+import type { ApiKeyScope } from '@/lib/auth-api';
 
 export type ApiKey = {
     id: string;
     name: string;
     key_prefix: string;
+    scope: ApiKeyScope;
     last_used_at: string | null;
     created_at: string;
 };
@@ -17,13 +19,18 @@ export type CreateApiKeyResult = {
     error?: string;
 };
 
-export async function createApiKey(name: string): Promise<CreateApiKeyResult | { error: string }> {
+export async function createApiKey(
+    name: string,
+    scope: ApiKeyScope = 'read_write'
+): Promise<CreateApiKeyResult | { error: string }> {
     const supabase = await createClient();
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) {
         return { error: 'Unauthorized' };
     }
+
+    const normalizedScope: ApiKeyScope = scope === 'read' ? 'read' : 'read_write';
 
     // 1. Generate secure random key
     const rawBytes = randomBytes(32);
@@ -32,28 +39,55 @@ export async function createApiKey(name: string): Promise<CreateApiKeyResult | {
 
     // 2. Hash the key for storage
     const keyHash = createHash('sha256').update(key).digest('hex');
-    const keyPrefix = key.substring(0, 15); // Store enough to identify, but not enough to compromise
+    const keyPrefix = key.substring(0, 15);
 
-    // 3. Insert into DB
+    // 3. Insert into DB (with fallback if scope column migration hasn't run yet)
     const { data, error } = await (supabase
         .from('api_keys' as any)
         .insert({
             user_id: user.id,
-            name,
+            name: name.trim(),
             key_prefix: keyPrefix,
             key_hash: keyHash,
+            scope: normalizedScope,
         })
-        .select('id, name, key_prefix, last_used_at, created_at')
+        .select('id, name, key_prefix, scope, last_used_at, created_at')
         .single());
 
     if (error) {
+        if (error.message && error.message.toLowerCase().includes('scope')) {
+            const fallback = await (supabase
+                .from('api_keys' as any)
+                .insert({
+                    user_id: user.id,
+                    name: name.trim(),
+                    key_prefix: keyPrefix,
+                    key_hash: keyHash,
+                })
+                .select('id, name, key_prefix, last_used_at, created_at')
+                .single());
+
+            if (fallback.error || !fallback.data) {
+                console.error('Error creating API key:', fallback.error);
+                return { error: 'Failed to create API key' };
+            }
+
+            return {
+                key,
+                apiKey: { ...(fallback.data as any), scope: 'read_write' } as ApiKey,
+            };
+        }
+
         console.error('Error creating API key:', error);
         return { error: 'Failed to create API key' };
     }
 
     return {
-        key, // Return raw key ONLY here
-        apiKey: data as unknown as ApiKey
+        key,
+        apiKey: {
+            ...(data as any),
+            scope: (data as any).scope ?? normalizedScope,
+        } as ApiKey,
     };
 }
 
@@ -69,7 +103,7 @@ export async function revokeApiKey(id: string): Promise<{ success: boolean; erro
         .from('api_keys' as any)
         .delete()
         .eq('id', id)
-        .eq('user_id', user.id)); // RLS handles this, but explicit check is good
+        .eq('user_id', user.id));
 
     if (error) {
         console.error('Error revoking API key:', error);
@@ -79,7 +113,7 @@ export async function revokeApiKey(id: string): Promise<{ success: boolean; erro
     return { success: true };
 }
 
-export async function getApiKeys(): Promise<{ data?: ApiKey[], error?: string }> {
+export async function getApiKeys(): Promise<{ data?: ApiKey[]; error?: string }> {
     const supabase = await createClient();
 
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -89,12 +123,32 @@ export async function getApiKeys(): Promise<{ data?: ApiKey[], error?: string }>
 
     const { data, error } = await (supabase
         .from('api_keys' as any)
-        .select('id, name, key_prefix, last_used_at, created_at')
+        .select('id, name, key_prefix, scope, last_used_at, created_at')
         .order('created_at', { ascending: false }));
 
     if (error) {
+        if (error.message && error.message.toLowerCase().includes('scope')) {
+            const fallback = await (supabase
+                .from('api_keys' as any)
+                .select('id, name, key_prefix, last_used_at, created_at')
+                .order('created_at', { ascending: false }));
+            if (fallback.error) {
+                return { error: 'Failed to fetch API keys' };
+            }
+            return {
+                data: ((fallback.data as any[]) || []).map((row) => ({
+                    ...row,
+                    scope: 'read_write' as ApiKeyScope,
+                })),
+            };
+        }
         return { error: 'Failed to fetch API keys' };
     }
 
-    return { data: data as unknown as ApiKey[] };
+    return {
+        data: ((data as any[]) || []).map((row) => ({
+            ...row,
+            scope: (row.scope === 'read' ? 'read' : 'read_write') as ApiKeyScope,
+        })),
+    };
 }

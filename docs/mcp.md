@@ -1,115 +1,92 @@
-# CashCat MCP (HTTP)
+# CashCat MCP Server (Streamable HTTP v2)
 
-This repository includes a built-in HTTP MCP endpoint at:
+CashCat includes a full read & write **Streamable HTTP MCP** endpoint (`2025-06-18` / `2025-03-26`) at:
 
 - `https://<your-domain>/api/mcp`
 
-When deployed on Vercel, it is available automatically after push/deploy.
+**Free for all CashCat users** — connect Claude, ChatGPT, Claude Code, Cursor, OpenCode, or T3 Code directly to your budget.
+
+---
 
 ## Authentication
 
-Use your CashCat API key in the `Authorization` header:
+CashCat supports **both** authentication flows automatically:
 
-- `Authorization: Bearer cc_live_...`
+### 1. OAuth 2.1 Auto-Discovery (Claude.ai, Claude Mobile, ChatGPT)
+- Unauthenticated `POST /api/mcp` returns HTTP `401 Unauthorized` with `WWW-Authenticate: Bearer resource_metadata="https://<your-domain>/.well-known/oauth-protected-resource", scope="mcp:read mcp:write"`.
+- Protected Resource Metadata (RFC 9728): `/.well-known/oauth-protected-resource`
+- Authorization Server Metadata (RFC 8414): `/.well-known/oauth-authorization-server`
+- User consent UI: `/oauth/consent`
+- **Supabase Dashboard setup (one-time):**
+  1. Go to **Authentication → OAuth Server**
+  2. Enable **OAuth 2.1 Server**
+  3. Enable **Allow Dynamic Client Registration**
+  4. Set Authorization Path to `/oauth/consent`
 
-The MCP route validates API keys using the same auth flow as `/api/v1/*`.
+### 2. Scoped Personal API Keys (Claude Code, Cursor, OpenCode, T3 Code, Scripts)
+Create a `read` or `read_write` key on `/connect` and pass:
+
+```http
+Authorization: Bearer cc_live_...
+```
+
+---
 
 ## Supported MCP Methods
 
-- `initialize`
+- `initialize` (negotiates `2025-06-18`, `2025-03-26`, or `2024-11-05`)
+- `notifications/initialized` (`202 Accepted`)
 - `ping`
-- `tools/list`
+- `tools/list` (filtered by token scope, includes MCP `annotations`)
 - `tools/call`
+- `resources/list`, `resources/read`
+- `prompts/list`, `prompts/get`
 
-## Available Tools
+---
 
-- `cashcat_get`
-  - Generic read-only access to GET endpoints:
-    - `accounts`
-    - `assignments`
-    - `categories`
-    - `categories/budget-left`
-    - `groups`
-    - `transactions`
-    - `transfers`
-  - Supports pass-through query params and optional auto-pagination.
+## Available Tools (28 — Full UI Parity)
 
-- `cashcat_financial_overview`
-  - Advisory-focused summary for a month/as-of date.
-  - Includes net worth, budget totals, overspending highlights, cashflow, and recent activity.
+### Read & Analysis (`mcp:read`)
+- `cashcat_financial_overview` — monthly budget health, net worth, overspending, cashflow, recent activity, unreviewed count
+- `cashcat_full_context` — full structured bundle across all tables
+- `cashcat_get` — flexible filtered queries across `accounts`, `assignments`, `categories`, `categories/budget-left`, `groups`, `transactions`, `transfers`, `vendors`, `vendor_mappings`, `reconciliations`, `settings`, `month_note`
+- `cashcat_suggest_category` — smart vendor → category suggestion (saved mappings → history → merchant keyword rules)
 
-- `cashcat_full_context`
-  - Pulls a broad multi-endpoint context bundle (accounts/categories/groups/assignments/transactions/transfers/budget-left).
-  - Intended for AI agents that need deep, structured context before giving advice.
+### Transactions & Receipts (`mcp:write`)
+- `cashcat_create_transaction` — name or ID resolution, sign normalization, duplicate check, `dry_run`, `idempotency_key`, `needs_review`
+- `cashcat_bulk_create_transactions` — batch up to 200 rows with built-in duplicate detection + auto-categorization + `dry_run`
+- `cashcat_update_transaction`
+- `cashcat_delete_transaction` (`destructiveHint: true`)
+- `cashcat_mark_reviewed`
 
-## Example: `initialize`
+### Budgeting, Rollovers & Notes (`mcp:write`)
+- `cashcat_assign_budget` — absolute `assigned` or relative `delta`
+- `cashcat_move_budget` — move funds between categories in a month
+- `cashcat_set_month_note`
 
-```bash
-curl -sS https://<your-domain>/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 1,
-    "method": "initialize",
-    "params": {}
-  }'
-```
+### Accounts, Transfers & Reconciliation (`mcp:write`)
+- `cashcat_create_account`, `cashcat_update_account`, `cashcat_delete_account`
+- `cashcat_create_transfer`, `cashcat_update_transfer`, `cashcat_delete_transfer`
+- `cashcat_reconcile_account` — compare bank balance vs CashCat balance and record checkpoint
 
-## Example: `tools/list`
+### Categories, Groups, Vendors & Settings (`mcp:write`)
+- `cashcat_create_group`, `cashcat_update_group`, `cashcat_delete_group`
+- `cashcat_create_category`, `cashcat_update_category`, `cashcat_delete_category`
+- `cashcat_manage_vendor`, `cashcat_set_vendor_mapping`
+- `cashcat_update_settings`
 
-```bash
-curl -sS https://<your-domain>/api/mcp \
-  -H "Content-Type: application/json" \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 2,
-    "method": "tools/list",
-    "params": {}
-  }'
-```
+---
 
-## Example: `cashcat_financial_overview`
+## Built-In Prompts & Resources
+
+- **Prompts:** `log-receipt`, `import-statement`, `monthly-check-in`, `reconcile-bank`, `setup-budget`
+- **Resources:** `cashcat://budget/current`, `cashcat://accounts`, `cashcat://categories`, `cashcat://settings`
+
+---
+
+## Quickstart (Claude Code)
 
 ```bash
-curl -sS https://<your-domain>/api/mcp \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer cc_live_..." \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 3,
-    "method": "tools/call",
-    "params": {
-      "name": "cashcat_financial_overview",
-      "arguments": {
-        "month": "2026-02",
-        "recent_items_limit": 20
-      }
-    }
-  }'
+claude mcp add --transport http cashcat https://cashcat.app/api/mcp \
+  --header "Authorization: Bearer cc_live_YOUR_API_KEY"
 ```
-
-## Example: `cashcat_full_context`
-
-```bash
-curl -sS https://<your-domain>/api/mcp \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer cc_live_..." \
-  -d '{
-    "jsonrpc": "2.0",
-    "id": 4,
-    "method": "tools/call",
-    "params": {
-      "name": "cashcat_full_context",
-      "arguments": {
-        "month": "2026-02",
-        "max_rows_per_endpoint": 3000
-      }
-    }
-  }'
-```
-
-## Operational Notes
-
-- This MCP endpoint is read-focused by design.
-- For very large datasets, use `max_rows`/`max_rows_per_endpoint` to control payload size.
-- Rotate API keys if exposed in logs, screenshots, or shared conversations.

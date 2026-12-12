@@ -33,6 +33,7 @@ import QuickAddRow from '../../components/quick-add-row';
 import { useContextMenu } from '../../components/transaction-context-menu';
 import SwipeableRow from '../../components/swipeable-row';
 import MascotMessage from '../../components/mascot-message';
+import { createClient } from '../../utils/supabase';
 
 // Combined type for displaying both transactions and transfers
 type CombinedItem =
@@ -76,6 +77,8 @@ export default function Transactions() {
     const [showVendorManager, setShowVendorManager] = useState(false);
     const [showBulkEdit, setShowBulkEdit] = useState(false);
     const [bulkEditUncategorised, setBulkEditUncategorised] = useState(false);
+    const [filterNeedsReview, setFilterNeedsReview] = useState(false);
+    const [markingReviewed, setMarkingReviewed] = useState(false);
     const mobileSearchRef = useRef<HTMLInputElement>(null);
     const quickAddAmountRef = useRef<HTMLInputElement>(null);
     const desktopMenuRef = useRef<HTMLDivElement>(null);
@@ -222,6 +225,11 @@ export default function Transactions() {
     const filteredTransactions = transactions.filter(transaction => {
         // Account filter
         if (selectedAccountId && transaction.account_id !== selectedAccountId) {
+            return false;
+        }
+
+        // Needs review filter (for AI/MCP-logged entries)
+        if (filterNeedsReview && !(transaction as any).needs_review) {
             return false;
         }
 
@@ -1001,6 +1009,61 @@ export default function Transactions() {
                         </div>
 
 
+                        {/* AI / MCP Review Banner */}
+                        {(() => {
+                            const reviewCount = transactions.filter(t => (t as any).needs_review === true).length;
+                            if (reviewCount === 0 && !filterNeedsReview) return null;
+                            return (
+                                <div className="rounded-lg bg-green/10 border border-green/25 border-b-4 border-b-green/50 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 md:p-4 mb-3 md:mb-4">
+                                    <div>
+                                        <p className="text-sm font-semibold text-green">
+                                            {reviewCount} AI-logged transaction{reviewCount === 1 ? '' : 's'} waiting for review
+                                        </p>
+                                        <p className="text-xs text-white/60">
+                                            Added via MCP — double-check categories or clear the review queue.
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <button
+                                            onClick={() => setFilterNeedsReview(prev => !prev)}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${filterNeedsReview
+                                                ? 'bg-green text-black border-green'
+                                                : 'bg-white/5 hover:bg-white/10 text-white border-white/15'
+                                                }`}
+                                        >
+                                            {filterNeedsReview ? 'Showing Unreviewed' : 'Filter Unreviewed'}
+                                        </button>
+                                        {reviewCount > 0 && (
+                                            <button
+                                                disabled={markingReviewed}
+                                                onClick={async () => {
+                                                    setMarkingReviewed(true);
+                                                    try {
+                                                        const supabaseClient = createClient();
+                                                        const { error } = await (supabaseClient.from('transactions') as any)
+                                                            .update({ needs_review: false })
+                                                            .eq('needs_review', true);
+                                                        if (error) {
+                                                            toast.error('Failed to mark reviewed');
+                                                        } else {
+                                                            setFilterNeedsReview(false);
+                                                            await syncAll();
+                                                            toast.success('Marked all as reviewed');
+                                                        }
+                                                    } finally {
+                                                        setMarkingReviewed(false);
+                                                    }
+                                                }}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-green text-black hover:bg-green-dark disabled:opacity-50 transition-colors"
+                                            >
+                                                {markingReviewed ? 'Clearing…' : 'Mark All Reviewed'}
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+
                         {/* Uncategorised Transactions Banner */}
                         {(() => {
                             const uncatCount = transactions.filter(t => t.type === 'payment' && !t.category_id).length;
@@ -1184,6 +1247,22 @@ export default function Transactions() {
                                                                                      <h4 className="font-medium truncate text-white/90">
                                                                                          {isStarting ? `Initial Balance${selectedAccountId === null ? ` (${transaction.accounts?.name})` : ''}` : transaction.vendors?.name || transaction.vendor}
                                                                                      </h4>
+                                                                                     {(transaction as any).source === 'mcp' && (
+                                                                                         <span
+                                                                                             title="Logged via CashCat MCP"
+                                                                                             className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-green/15 text-green border border-green/30 shrink-0"
+                                                                                         >
+                                                                                             MCP
+                                                                                         </span>
+                                                                                     )}
+                                                                                     {(transaction as any).needs_review && (
+                                                                                         <span
+                                                                                             title="Needs quick review"
+                                                                                             className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0"
+                                                                                         >
+                                                                                             Review
+                                                                                         </span>
+                                                                                     )}
                                                                                      {transaction.accounts && (selectedAccountId === null) && (
                                                                                          <span className="hidden group-hover:inline text-xs px-2 py-1 rounded bg-white/10 text-white/60">
                                                                                              {transaction.accounts.name}

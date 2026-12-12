@@ -12,6 +12,7 @@ const docsSections = [
 			{ name: 'Overview', href: '/docs' },
 			{ name: 'Quick Start', href: '/docs/getting-started' },
 			{ name: 'First Budget', href: '/docs/first-budget' },
+			{ name: 'Connect Your AI (MCP)', href: '/docs/mcp' },
 		],
 	},
 	{

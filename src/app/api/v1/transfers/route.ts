@@ -1,4 +1,4 @@
-import { getAdminClient, verifyApiKey } from '@/lib/auth-api';
+import { getAdminClient, hasScope, verifyApiKey } from '@/lib/auth-api';
 import { createHash } from 'crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -230,6 +230,9 @@ export async function POST(request: NextRequest) {
     if (!auth.isValid) {
         return apiError(401, 'unauthorized', auth.error);
     }
+    if (!hasScope(auth, 'mcp:write')) {
+        return apiError(403, 'insufficient_scope', 'This API key is read-only.');
+    }
 
     const dryRunParsed = parseBooleanParam(new URL(request.url).searchParams.get('dry_run'), 'dry_run', false);
     if (!dryRunParsed.ok) return dryRunParsed.response;
@@ -315,6 +318,9 @@ export async function PUT(request: NextRequest) {
     if (!auth.isValid) {
         return apiError(401, 'unauthorized', auth.error);
     }
+    if (!hasScope(auth, 'mcp:write')) {
+        return apiError(403, 'insufficient_scope', 'This API key is read-only.');
+    }
 
     const dryRunParsed = parseBooleanParam(new URL(request.url).searchParams.get('dry_run'), 'dry_run', false);
     if (!dryRunParsed.ok) return dryRunParsed.response;
@@ -391,6 +397,9 @@ export async function DELETE(request: NextRequest) {
     const auth = await verifyApiKey(request);
     if (!auth.isValid) {
         return apiError(401, 'unauthorized', auth.error);
+    }
+    if (!hasScope(auth, 'mcp:write')) {
+        return apiError(403, 'insufficient_scope', 'This API key is read-only.');
     }
 
     const { searchParams } = new URL(request.url);

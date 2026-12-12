@@ -1,4 +1,4 @@
-import { getAdminClient, verifyApiKey } from '@/lib/auth-api';
+import { getAdminClient, hasScope, verifyApiKey } from '@/lib/auth-api';
 import { createHash } from 'crypto';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -248,6 +248,9 @@ export async function POST(request: NextRequest) {
     const auth = await verifyApiKey(request);
     if (!auth.isValid) {
         return apiError(401, 'unauthorized', auth.error);
+    }
+    if (!hasScope(auth, 'mcp:write')) {
+        return apiError(403, 'insufficient_scope', 'This API key is read-only. Create a read_write key to create transactions.');
     }
 
     const dryRunParsed = parseBooleanParam(new URL(request.url).searchParams.get('dry_run'), 'dry_run', false);

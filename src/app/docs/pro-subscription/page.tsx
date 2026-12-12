@@ -31,16 +31,17 @@ export default function ProSubscriptionDocs() {
             </div>
 
             <h2 className="text-2xl font-bold mb-4">What's in the Free Tier?</h2>
-            <p className="mb-4 text-white/80">Every essential piece of our zero-based budgeting engine is completely free forever. This includes:</p>
+            <p className="mb-4 text-white/80">Every essential piece of our zero-based budgeting engine — plus our full MCP server — is completely free forever. This includes:</p>
             <ul className="mb-8 text-white/80 space-y-2">
+                <li><strong>Full Read &amp; Write MCP Server &amp; REST API</strong> (connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code for free via OAuth 2.1 or scoped API keys).</li>
                 <li>Full zero-based budgeting (give every penny a job).</li>
                 <li>Tracking across multiple accounts (checking, savings, credit cards).</li>
                 <li>Budgeting for future months and rollovers.</li>
                 <li>Basic income vs. spending analytics and net worth tracking.</li>
             </ul>
 
-            <h2 className="text-2xl font-bold mb-4">Premium Features</h2>
-            <p className="mb-4 text-white/80">Upgrading to CashCat Pro unlocks powerful data analysis tools and lifts account limitations:</p>
+            <h2 className="text-2xl font-bold mb-4">CashCat Pro (£2.99/mo or £24.99/yr)</h2>
+            <p className="mb-4 text-white/80">Upgrading to CashCat Pro unlocks advanced visual analytics and lifts account/CSV limits while directly funding independent hosting &amp; development:</p>
 
             <div className="space-y-6 mb-12">
                 <div className="glass-card-blue p-6 rounded-xl border border-white/5">

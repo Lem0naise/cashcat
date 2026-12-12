@@ -175,6 +175,29 @@ export default function Account() {
 
 
 
+                        {/* Connect Your AI Agent (MCP) */}
+                        <div className="mt-6 p-5 bg-green/[.07] rounded-xl border border-green/30">
+                            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <h2 className="text-lg font-bold text-white">Connect Your AI Agent</h2>
+                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-green text-black">
+                                            MCP · Free
+                                        </span>
+                                    </div>
+                                    <p className="text-sm text-white/75">
+                                        Connect Claude, ChatGPT, Cursor, or OpenCode to snap receipts, import bank statements, and manage your entire budget automatically.
+                                    </p>
+                                </div>
+                                <Link
+                                    href="/connect"
+                                    className="px-5 py-2.5 bg-green text-black font-bold rounded-lg hover:bg-green-dark transition-colors text-sm text-center shrink-0"
+                                >
+                                    Open Connect AI &rarr;
+                                </Link>
+                            </div>
+                        </div>
+
                         {/* CashCat Pro Subscription */}
                         <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
                             <div className="flex items-center gap-2 mb-2">

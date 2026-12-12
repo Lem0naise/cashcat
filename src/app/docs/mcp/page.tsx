@@ -1,0 +1,200 @@
+import Link from 'next/link';
+
+export const metadata = {
+    title: 'Connect Your AI Agent (MCP) | CashCat Documentation',
+    description:
+        'Connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code to CashCat via our free Streamable HTTP MCP server with OAuth 2.1 discovery and full read/write budget control.',
+};
+
+const TOOL_CATEGORIES = [
+    {
+        title: 'Overview & Queries (Read)',
+        items: [
+            { name: 'cashcat_financial_overview', desc: 'Monthly snapshot: net worth, budget totals, overspending, cashflow, recent activity, and unreviewed count.' },
+            { name: 'cashcat_full_context', desc: 'Complete multi-table bundle for deep monthly/annual reviews.' },
+            { name: 'cashcat_get', desc: 'Flexible query across accounts, categories, budget-left, groups, assignments, transactions, transfers, vendors, mappings, reconciliations, settings, and notes.' },
+            { name: 'cashcat_suggest_category', desc: 'Smart category matching for receipts/vendors using saved rules, history, and merchant rules.' },
+        ],
+    },
+    {
+        title: 'Transactions & Receipts (Write)',
+        items: [
+            { name: 'cashcat_create_transaction', desc: 'Log a single transaction by category/account name or ID. Auto-normalizes sign, checks duplicates, supports dry_run & idempotency_key.' },
+            { name: 'cashcat_bulk_create_transactions', desc: 'Batch import up to 200 transactions (statements/PDFs/screenshots) with built-in duplicate detection and dry_run preview.' },
+            { name: 'cashcat_update_transaction', desc: 'Edit date, amount, vendor, description, category, account, or needs_review.' },
+            { name: 'cashcat_delete_transaction', desc: 'Permanently delete a transaction (marked destructive for client confirmation).' },
+            { name: 'cashcat_mark_reviewed', desc: 'Clear the needs_review flag on specific or all MCP-logged transactions.' },
+        ],
+    },
+    {
+        title: 'Budgeting & Rollovers (Write)',
+        items: [
+            { name: 'cashcat_assign_budget', desc: 'Set an absolute assigned amount or apply a relative delta to a category for any month.' },
+            { name: 'cashcat_move_budget', desc: 'Move money between two categories within a month to cover overspending.' },
+            { name: 'cashcat_set_month_note', desc: 'Set or clear the monthly budget reminder note.' },
+        ],
+    },
+    {
+        title: 'Accounts, Transfers & Reconciliation (Write)',
+        items: [
+            { name: 'cashcat_create_account / update / delete', desc: 'Create accounts (with optional starting balance), rename, set default, or archive.' },
+            { name: 'cashcat_create_transfer / update / delete', desc: 'Record, edit, or delete transfers between accounts by name or ID.' },
+            { name: 'cashcat_reconcile_account', desc: 'Compare real bank balance vs CashCat balance, report discrepancy, and log a checkpoint.' },
+        ],
+    },
+    {
+        title: 'Groups, Categories, Vendors & Settings (Write)',
+        items: [
+            { name: 'cashcat_create_group / update / delete', desc: 'Organize budget groups.' },
+            { name: 'cashcat_create_category / update / delete', desc: 'Create or edit categories, monthly goals, goal types, rollover settings, and timeframes.' },
+            { name: 'cashcat_manage_vendor & cashcat_set_vendor_mapping', desc: 'Manage vendors and save persistent vendor → category auto-categorization rules.' },
+            { name: 'cashcat_update_settings', desc: 'Update preferred currency and default landing page.' },
+        ],
+    },
+];
+
+export default function McpDocsPage() {
+    return (
+        <article className="max-w-4xl mx-auto py-8 font-[family-name:var(--font-suse)] space-y-12">
+            <div>
+                <Link href="/docs" className="text-sm text-white/50 hover:text-white transition-colors">
+                    &larr; Back to Docs
+                </Link>
+                <div className="flex items-center gap-2 mt-4 mb-3">
+                    <span className="px-2.5 py-0.5 rounded-full bg-green text-black text-xs font-black uppercase tracking-wider">
+                        Free · Streamable HTTP
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
+                        OAuth 2.1 + Scoped Keys
+                    </span>
+                </div>
+                <h1 className="text-4xl font-black mb-3">Connect Your AI Agent (MCP)</h1>
+                <p className="text-xl text-white/70 leading-relaxed">
+                    CashCat ships a full read &amp; write <strong>Model Context Protocol (MCP)</strong> server at{' '}
+                    <code className="text-green">https://cashcat.app/api/mcp</code> — completely free for every user.
+                    Snap receipts, parse bank statements, and manage your entire zero-based budget using your own AI client.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                    <Link
+                        href="/connect"
+                        className="px-5 py-2.5 rounded-xl bg-green text-black font-bold text-sm hover:bg-green-dark transition-colors"
+                    >
+                        Open Connect AI in App &rarr;
+                    </Link>
+                    <Link
+                        href="/docs/api"
+                        className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-medium transition-colors"
+                    >
+                        REST API Reference
+                    </Link>
+                </div>
+            </div>
+
+            <section className="space-y-4">
+                <h2 className="text-2xl font-bold text-green">Option 1: One-Click OAuth 2.1 (Claude &amp; ChatGPT)</h2>
+                <p className="text-white/75 leading-relaxed">
+                    CashCat publishes standard <strong>RFC 9728 Protected Resource Metadata</strong> at{' '}
+                    <code>/.well-known/oauth-protected-resource</code> with Dynamic Client Registration and PKCE.
+                    Remote connectors authenticate automatically with zero manual keys:
+                </p>
+                <ol className="list-decimal ml-6 space-y-2 text-white/80">
+                    <li>Open <strong>Claude.ai / Claude Mobile</strong> (Settings &rarr; Connectors &rarr; Add custom connector) or <strong>ChatGPT</strong> MCP settings.</li>
+                    <li>Enter the remote MCP URL: <code className="text-green">https://cashcat.app/api/mcp</code>.</li>
+                    <li>Sign in to CashCat when prompted and click <strong>Allow Access</strong> on the consent screen.</li>
+                    <li>You can view and revoke connected OAuth apps anytime from <Link href="/connect" className="text-green hover:underline">/connect</Link>.</li>
+                </ol>
+            </section>
+
+            <section className="space-y-4">
+                <h2 className="text-2xl font-bold text-green">Option 2: Scoped API Key (Claude Code, Cursor, OpenCode, T3 Code)</h2>
+                <p className="text-white/75 leading-relaxed">
+                    Create a personal API key on <Link href="/connect" className="text-green hover:underline">/connect</Link>.
+                    Choose <strong>Read &amp; Write</strong> for full receipt/budgeting automation, or <strong>Read Only</strong> for pure financial Q&amp;A.
+                </p>
+
+                <div>
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-white/50 mb-2">Claude Code (CLI)</h3>
+                    <pre className="bg-black/40 p-4 rounded-xl border border-white/10 overflow-x-auto text-sm text-white/85 font-mono">
+{`claude mcp add --transport http cashcat https://cashcat.app/api/mcp \\
+  --header "Authorization: Bearer cc_live_YOUR_API_KEY"`}
+                    </pre>
+                </div>
+
+                <div>
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-white/50 mb-2">Cursor / OpenCode / Generic MCP JSON</h3>
+                    <pre className="bg-black/40 p-4 rounded-xl border border-white/10 overflow-x-auto text-sm text-white/85 font-mono">
+{`{
+  "mcpServers": {
+    "cashcat": {
+      "type": "http",
+      "url": "https://cashcat.app/api/mcp",
+      "headers": {
+        "Authorization": "Bearer cc_live_YOUR_API_KEY"
+      }
+    }
+  }
+}`}
+                    </pre>
+                </div>
+            </section>
+
+            <section className="space-y-5">
+                <h2 className="text-2xl font-bold text-green">All 28 Tools (Full UI Parity)</h2>
+                <p className="text-white/75">
+                    Every tool accepts human-readable names (<code>category_name</code>, <code>account_name</code>, <code>group_name</code>)
+                    as well as UUIDs, and mutating tools support <code>dry_run: true</code> previews and MCP safety annotations.
+                </p>
+
+                <div className="space-y-4">
+                    {TOOL_CATEGORIES.map((cat) => (
+                        <div key={cat.title} className="glass-card-blue p-5 rounded-xl border border-white/10 space-y-3">
+                            <h3 className="text-lg font-bold text-white">{cat.title}</h3>
+                            <ul className="space-y-2.5 text-sm">
+                                {cat.items.map((item) => (
+                                    <li key={item.name} className="text-white/75">
+                                        <code className="text-green font-mono font-semibold">{item.name}</code> — {item.desc}
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ))}
+                </div>
+            </section>
+
+            <section className="space-y-4">
+                <h2 className="text-2xl font-bold text-green">Built-In Prompts &amp; Resources</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2">
+                        <h3 className="font-bold text-white">MCP Prompts</h3>
+                        <ul className="space-y-1.5 text-white/75 font-mono text-xs">
+                            <li><span className="text-green">log-receipt</span> — extract, categorize, dedupe &amp; log a receipt</li>
+                            <li><span className="text-green">import-statement</span> — batch import PDF/screenshot statements</li>
+                            <li><span className="text-green">monthly-check-in</span> — audit budget &amp; cover overspending</li>
+                            <li><span className="text-green">reconcile-bank</span> — compare bank app balance vs CashCat</li>
+                            <li><span className="text-green">setup-budget</span> — build a zero-based budget from scratch</li>
+                        </ul>
+                    </div>
+                    <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2">
+                        <h3 className="font-bold text-white">Live MCP Resources</h3>
+                        <ul className="space-y-1.5 text-white/75 font-mono text-xs">
+                            <li><span className="text-green">cashcat://budget/current</span> — current month overview</li>
+                            <li><span className="text-green">cashcat://accounts</span> — accounts &amp; current balances</li>
+                            <li><span className="text-green">cashcat://categories</span> — groups &amp; categories</li>
+                            <li><span className="text-green">cashcat://settings</span> — currency &amp; preferences</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section className="p-5 rounded-xl bg-green/10 border border-green/25 space-y-2">
+                <h2 className="text-lg font-bold text-green">Safety &amp; Control</h2>
+                <ul className="list-disc ml-5 space-y-1.5 text-sm text-white/80">
+                    <li>Transactions created via MCP are tagged with an <code>MCP</code> badge and flagged for quick review in your Transactions tab.</li>
+                    <li>Duplicate detection automatically checks nearby dates, amounts, and normalized vendor names before inserting.</li>
+                    <li>Destructive tools (deletes) are marked with MCP <code>destructiveHint: true</code> so AI clients prompt for confirmation.</li>
+                    <li>Read-only API keys cannot invoke any write tools — enforced server-side.</li>
+                </ul>
+            </section>
+        </article>
+    );
+}

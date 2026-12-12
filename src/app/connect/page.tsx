@@ -1,0 +1,457 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import toast, { Toaster } from 'react-hot-toast';
+import { Capacitor } from '@capacitor/core';
+import type { OAuthGrant } from '@supabase/supabase-js';
+import Navbar from '@/app/components/navbar';
+import Sidebar from '@/app/components/sidebar';
+import MobileNav from '@/app/components/mobileNav';
+import ProtectedRoute from '@/app/components/protected-route';
+import { createClient } from '@/app/utils/supabase';
+
+const EXAMPLE_PROMPTS = [
+    {
+        title: 'Log a Receipt Photo',
+        badge: 'Receipts',
+        prompt: 'Here is a photo of my receipt. Extract the merchant, date, and total, suggest the best CashCat category, check for duplicates, and log it to CashCat.',
+    },
+    {
+        title: 'Import a Bank Statement',
+        badge: 'Statements',
+        prompt: 'Parse the transactions from this bank statement screenshot/PDF. Preview them with cashcat_bulk_create_transactions (dry_run=true, skip_duplicates=true) so I can confirm before importing.',
+    },
+    {
+        title: 'Monthly Budget Check-In',
+        badge: 'Budgeting',
+        prompt: 'Run my CashCat financial overview for this month. Show me any overspent categories and suggest cashcat_move_budget transfers from surplus categories to cover them.',
+    },
+    {
+        title: 'Reconcile Bank Balance',
+        badge: 'Reconcile',
+        prompt: 'My Monzo current account shows £1,245.50 today. Reconcile it against CashCat with cashcat_reconcile_account and help me find any missing transactions if there is a difference.',
+    },
+    {
+        title: 'Build a Budget From Scratch',
+        badge: 'Setup',
+        prompt: 'Check my current CashCat accounts and categories, then help me set up a clean zero-based budget for my monthly income with realistic category goals.',
+    },
+    {
+        title: 'Review AI-Logged Transactions',
+        badge: 'Review',
+        prompt: 'List any CashCat transactions where needs_review=true so I can double-check categories and mark them reviewed.',
+    },
+];
+
+const TOOL_GROUPS = [
+    {
+        name: 'Overview & Queries',
+        tools: ['cashcat_financial_overview', 'cashcat_full_context', 'cashcat_get', 'cashcat_suggest_category'],
+    },
+    {
+        name: 'Transactions & Receipts',
+        tools: [
+            'cashcat_create_transaction',
+            'cashcat_bulk_create_transactions',
+            'cashcat_update_transaction',
+            'cashcat_delete_transaction',
+            'cashcat_mark_reviewed',
+        ],
+    },
+    {
+        name: 'Budget & Rollovers',
+        tools: ['cashcat_assign_budget', 'cashcat_move_budget', 'cashcat_set_month_note'],
+    },
+    {
+        name: 'Accounts & Transfers',
+        tools: [
+            'cashcat_create_account',
+            'cashcat_update_account',
+            'cashcat_delete_account',
+            'cashcat_create_transfer',
+            'cashcat_update_transfer',
+            'cashcat_delete_transfer',
+            'cashcat_reconcile_account',
+        ],
+    },
+    {
+        name: 'Categories, Groups, Vendors & Settings',
+        tools: [
+            'cashcat_create_group',
+            'cashcat_update_group',
+            'cashcat_delete_group',
+            'cashcat_create_category',
+            'cashcat_update_category',
+            'cashcat_delete_category',
+            'cashcat_manage_vendor',
+            'cashcat_set_vendor_mapping',
+            'cashcat_update_settings',
+        ],
+    },
+];
+
+export default function ConnectAiPage() {
+    const supabase = useMemo(() => createClient(), []);
+    const isNative = Capacitor.isNativePlatform();
+    const [activeTab, setActiveTab] = useState<'oauth' | 'apikey'>('oauth');
+    const [ApiKeyManager, setApiKeyManager] = useState<null | React.ComponentType>(null);
+    const [grants, setGrants] = useState<OAuthGrant[]>([]);
+    const [grantsLoading, setGrantsLoading] = useState(true);
+    const [grantsAvailable, setGrantsAvailable] = useState(true);
+
+    const mcpUrl =
+        typeof window !== 'undefined' && !isNative
+            ? `${window.location.origin}/api/mcp`
+            : 'https://cashcat.app/api/mcp';
+
+    useEffect(() => {
+        if (!isNative) {
+            import('@/app/components/api-key-manager').then((mod) => {
+                setApiKeyManager(() => mod.default);
+            });
+        }
+    }, [isNative]);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadGrants() {
+            try {
+                if (!supabase.auth.oauth?.listGrants) {
+                    setGrantsAvailable(false);
+                    setGrantsLoading(false);
+                    return;
+                }
+                const { data, error } = await supabase.auth.oauth.listGrants();
+                if (cancelled) return;
+                if (error) {
+                    // OAuth server may not be enabled in Supabase yet — degrade quietly
+                    setGrantsAvailable(false);
+                } else {
+                    setGrants(data || []);
+                }
+            } catch {
+                if (!cancelled) setGrantsAvailable(false);
+            } finally {
+                if (!cancelled) setGrantsLoading(false);
+            }
+        }
+        loadGrants();
+        return () => {
+            cancelled = true;
+        };
+    }, [supabase]);
+
+    const copyText = (text: string, message = 'Copied!') => {
+        navigator.clipboard.writeText(text);
+        toast.success(message);
+    };
+
+    const handleRevokeGrant = async (clientId: string, clientName: string) => {
+        if (!confirm(`Disconnect ${clientName}? It will need your approval again to access CashCat.`)) return;
+        const { error } = await supabase.auth.oauth.revokeGrant({ clientId });
+        if (error) {
+            toast.error(error.message || 'Failed to disconnect client');
+        } else {
+            setGrants((prev) => prev.filter((g) => g.client.id !== clientId));
+            toast.success(`Disconnected ${clientName}`);
+        }
+    };
+
+    const claudeCodeCmd = `claude mcp add --transport http cashcat ${mcpUrl} --header "Authorization: Bearer cc_live_YOUR_KEY"`;
+    const genericJson = JSON.stringify(
+        {
+            mcpServers: {
+                cashcat: {
+                    type: 'http',
+                    url: mcpUrl,
+                    headers: {
+                        Authorization: 'Bearer cc_live_YOUR_KEY',
+                    },
+                },
+            },
+        },
+        null,
+        2
+    );
+
+    return (
+        <ProtectedRoute>
+            <div className="min-h-screen bg-background font-[family-name:var(--font-suse)] text-white">
+                <Navbar />
+                <Sidebar />
+                <MobileNav />
+                <Toaster
+                    containerClassName="mb-[15dvh]"
+                    position="bottom-center"
+                    toastOptions={{ style: { background: '#222', color: '#fff' } }}
+                />
+
+                <main className="pt-[env(safe-area-inset-top)] md:pt-16 pb-28 md:pb-12 p-6 sm:ml-20 lg:ml-[max(16.66%,100px)] fade-in">
+                    <div className="max-w-5xl mx-auto space-y-6 mt-3 md:mt-6">
+                        {/* Header Banner */}
+                        <div className="glass-card-blue p-6 sm:p-8 rounded-2xl border border-green/25 relative overflow-hidden">
+                            <div className="flex flex-wrap items-center gap-2 mb-3">
+                                <span className="px-2.5 py-0.5 rounded-full bg-green text-black text-xs font-black uppercase tracking-wider">
+                                    MCP Server v2 · Free
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
+                                    OAuth 2.1 + Scoped Keys
+                                </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
+                                    28 Tools · Full UI Parity
+                                </span>
+                            </div>
+
+                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight mb-2">
+                                Connect Your AI Agent
+                            </h1>
+                            <p className="text-white/70 text-sm sm:text-base max-w-2xl leading-relaxed mb-6">
+                                Snap a photo of a receipt, drop a bank PDF, or ask for a monthly review in{' '}
+                                <strong className="text-white">Claude, ChatGPT, Cursor, OpenCode, or T3 Code</strong>.
+                                Your agent can read and manage everything in your CashCat budget — completely free, no bank logins required.
+                            </p>
+
+                            {/* One-click MCP URL copy bar */}
+                            <div className="bg-black/40 border border-white/15 rounded-xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                    <div className="text-[11px] font-bold uppercase tracking-wider text-white/45 mb-0.5">
+                                        CashCat Remote MCP Endpoint (Streamable HTTP)
+                                    </div>
+                                    <div className="font-mono text-sm sm:text-base text-green truncate">
+                                        {mcpUrl}
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        onClick={() => copyText(mcpUrl, 'MCP URL copied!')}
+                                        className="px-4 py-2 bg-green text-black font-bold rounded-lg text-sm hover:bg-green-dark transition-colors"
+                                    >
+                                        Copy URL
+                                    </button>
+                                    <Link
+                                        href="/docs/mcp"
+                                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-sm font-medium text-white/85 transition-colors"
+                                    >
+                                        Full Docs
+                                    </Link>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Setup Mode Tabs */}
+                        <div className="p-5 sm:p-6 bg-white/[.02] rounded-2xl border border-white/10 space-y-5">
+                            <div className="flex flex-wrap gap-2 border-b border-white/10 pb-4">
+                                <button
+                                    onClick={() => setActiveTab('oauth')}
+                                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                                        activeTab === 'oauth'
+                                            ? 'bg-green text-black'
+                                            : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                >
+                                    1-Click OAuth (Claude &amp; ChatGPT)
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('apikey')}
+                                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                                        activeTab === 'apikey'
+                                            ? 'bg-green text-black'
+                                            : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                >
+                                    API Key (Claude Code, Cursor, OpenCode, T3)
+                                </button>
+                            </div>
+
+                            {activeTab === 'oauth' ? (
+                                <div className="space-y-4">
+                                    <p className="text-sm text-white/75 leading-relaxed">
+                                        Best for <strong className="text-white">Claude Mobile</strong> (snapping receipt photos on the go),{' '}
+                                        <strong className="text-white">Claude.ai</strong>, and{' '}
+                                        <strong className="text-white">ChatGPT</strong>. No manual keys needed — CashCat supports automatic OAuth 2.1 discovery.
+                                    </p>
+
+                                    <ol className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                                        <li className="p-4 rounded-xl bg-white/[.04] border border-white/10 space-y-1.5">
+                                            <span className="text-xs font-black text-green uppercase tracking-wider">Step 1</span>
+                                            <div className="font-bold text-white">Add Custom MCP Connector</div>
+                                            <p className="text-white/65 text-xs leading-relaxed">
+                                                In Claude (Settings &rarr; Connectors &rarr; Add custom connector) or ChatGPT Apps/MCP settings, paste <code className="text-green">{mcpUrl}</code>.
+                                            </p>
+                                        </li>
+                                        <li className="p-4 rounded-xl bg-white/[.04] border border-white/10 space-y-1.5">
+                                            <span className="text-xs font-black text-green uppercase tracking-wider">Step 2</span>
+                                            <div className="font-bold text-white">Sign In &amp; Approve</div>
+                                            <p className="text-white/65 text-xs leading-relaxed">
+                                                Your client automatically discovers CashCat&apos;s OAuth 2.1 metadata and opens the CashCat consent page. Click <strong className="text-white">Allow Access</strong>.
+                                            </p>
+                                        </li>
+                                        <li className="p-4 rounded-xl bg-white/[.04] border border-white/10 space-y-1.5">
+                                            <span className="text-xs font-black text-green uppercase tracking-wider">Step 3</span>
+                                            <div className="font-bold text-white">Snap a Receipt!</div>
+                                            <p className="text-white/65 text-xs leading-relaxed">
+                                                Take a photo of a receipt or paste a bank statement and ask your agent to log it to CashCat. It auto-checks duplicates and flags new entries for review.
+                                            </p>
+                                        </li>
+                                    </ol>
+                                </div>
+                            ) : (
+                                <div className="space-y-4">
+                                    <p className="text-sm text-white/75 leading-relaxed">
+                                        Best for developer tools and terminal agents. Create a scoped API key below, then paste one of these configs:
+                                    </p>
+
+                                    <div className="space-y-3">
+                                        <div>
+                                            <div className="flex items-center justify-between text-xs text-white/50 mb-1.5">
+                                                <span className="uppercase tracking-wider font-semibold">Claude Code CLI</span>
+                                                <button
+                                                    onClick={() => copyText(claudeCodeCmd, 'Command copied!')}
+                                                    className="text-green hover:underline font-medium"
+                                                >
+                                                    Copy
+                                                </button>
+                                            </div>
+                                            <pre className="bg-black/50 p-3.5 rounded-xl border border-white/10 font-mono text-xs overflow-x-auto text-white/85">
+                                                {claudeCodeCmd}
+                                            </pre>
+                                        </div>
+
+                                        <div>
+                                            <div className="flex items-center justify-between text-xs text-white/50 mb-1.5">
+                                                <span className="uppercase tracking-wider font-semibold">
+                                                    Cursor / OpenCode / T3 Code / Generic MCP JSON
+                                                </span>
+                                                <button
+                                                    onClick={() => copyText(genericJson, 'JSON config copied!')}
+                                                    className="text-green hover:underline font-medium"
+                                                >
+                                                    Copy
+                                                </button>
+                                            </div>
+                                            <pre className="bg-black/50 p-3.5 rounded-xl border border-white/10 font-mono text-xs overflow-x-auto text-white/85">
+                                                {genericJson}
+                                            </pre>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Connected OAuth Clients */}
+                        {grantsAvailable && (
+                            <div className="p-5 bg-white/[.03] rounded-xl border border-white/10">
+                                <h2 className="text-lg font-semibold mb-1">Connected OAuth AI Clients</h2>
+                                <p className="text-sm text-white/60 mb-4">
+                                    Apps connected to your CashCat account via OAuth 2.1. Revoke access anytime.
+                                </p>
+                                {grantsLoading ? (
+                                    <div className="text-sm text-white/50">Checking connected clients…</div>
+                                ) : grants.length === 0 ? (
+                                    <div className="text-sm text-white/50 py-3 px-3 rounded-lg bg-black/20 border border-white/5">
+                                        No OAuth clients connected yet. Add <code className="text-green">{mcpUrl}</code> in Claude or ChatGPT to connect.
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {grants.map((grant) => (
+                                            <div
+                                                key={grant.client.id}
+                                                className="flex items-center justify-between gap-3 p-3 bg-white/[.04] rounded-lg border border-white/5"
+                                            >
+                                                <div>
+                                                    <div className="font-medium text-sm text-white">
+                                                        {grant.client.name || 'Connected AI Client'}
+                                                    </div>
+                                                    <div className="text-xs text-white/45 mt-0.5">
+                                                        Connected {new Date(grant.granted_at).toLocaleDateString()} · Scopes:{' '}
+                                                        {grant.scopes.join(', ') || 'mcp'}
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    onClick={() =>
+                                                        handleRevokeGrant(grant.client.id, grant.client.name || 'this client')
+                                                    }
+                                                    className="text-red-400 hover:text-red-300 text-xs px-3 py-1.5 rounded-lg hover:bg-red-500/10"
+                                                >
+                                                    Disconnect
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Personal API Key Manager */}
+                        {!isNative ? (
+                            ApiKeyManager && <ApiKeyManager />
+                        ) : (
+                            <div className="p-5 bg-white/[.03] rounded-xl border border-white/10 text-sm text-white/70">
+                                <h2 className="text-base font-semibold text-white mb-1">Personal API Keys</h2>
+                                <p>
+                                    You can connect Claude Mobile or ChatGPT right away with the OAuth URL above. To generate scoped static API keys for desktop developer tools, visit{' '}
+                                    <span className="text-green font-semibold">cashcat.app/connect</span> in your browser.
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Example Prompts Cheat Sheet */}
+                        <div className="p-5 sm:p-6 bg-white/[.02] rounded-2xl border border-white/10">
+                            <div className="flex items-center justify-between mb-4">
+                                <div>
+                                    <h2 className="text-lg font-semibold">Try These Prompts</h2>
+                                    <p className="text-sm text-white/60">Click any prompt to copy and paste into your AI client.</p>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {EXAMPLE_PROMPTS.map((item) => (
+                                    <button
+                                        key={item.title}
+                                        onClick={() => copyText(item.prompt, `Copied "${item.title}" prompt!`)}
+                                        className="text-left p-4 rounded-xl bg-white/[.03] hover:bg-white/[.07] border border-white/10 hover:border-green/40 transition-all group"
+                                    >
+                                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                                            <span className="font-bold text-sm text-white group-hover:text-green transition-colors">
+                                                {item.title}
+                                            </span>
+                                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/10 text-white/70">
+                                                {item.badge}
+                                            </span>
+                                        </div>
+                                        <p className="text-xs text-white/60 leading-relaxed">&ldquo;{item.prompt}&rdquo;</p>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Supported Tool Overview */}
+                        <details className="p-5 bg-white/[.02] rounded-2xl border border-white/10">
+                            <summary className="cursor-pointer font-semibold text-sm text-white/90 flex items-center justify-between">
+                                <span>See all 28 supported MCP tools (Full UI Parity)</span>
+                                <span className="text-xs text-green">Expand</span>
+                            </summary>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-white/10">
+                                {TOOL_GROUPS.map((group) => (
+                                    <div key={group.name} className="space-y-1.5">
+                                        <div className="text-xs font-bold uppercase tracking-wider text-green">{group.name}</div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {group.tools.map((tool) => (
+                                                <code
+                                                    key={tool}
+                                                    className="text-[11px] px-2 py-1 rounded bg-black/40 border border-white/10 text-white/80 font-mono"
+                                                >
+                                                    {tool}
+                                                </code>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </details>
+                    </div>
+                </main>
+            </div>
+        </ProtectedRoute>
+    );
+}

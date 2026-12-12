@@ -99,6 +99,39 @@ export type Database = {
         }
         Relationships: []
       }
+      api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string
+          key_prefix: string
+          last_used_at: string | null
+          name: string
+          scope?: 'read' | 'read_write'
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash: string
+          key_prefix: string
+          last_used_at?: string | null
+          name: string
+          scope?: 'read' | 'read_write'
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          key_prefix?: string
+          last_used_at?: string | null
+          name?: string
+          scope?: 'read' | 'read_write'
+          user_id?: string
+        }
+        Relationships: []
+      }
       assignments: {
         Row: {
           assigned: number | null
@@ -331,6 +364,8 @@ export type Database = {
           date: string
           description: string | null
           id: string
+          needs_review?: boolean
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
           type: string
           user_id: string
           vendor: string
@@ -344,6 +379,8 @@ export type Database = {
           date: string
           description?: string | null
           id?: string
+          needs_review?: boolean
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
           type?: string
           user_id?: string
           vendor: string
@@ -357,6 +394,8 @@ export type Database = {
           date?: string
           description?: string | null
           id?: string
+          needs_review?: boolean
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
           type?: string
           user_id?: string
           vendor?: string

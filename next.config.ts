@@ -26,9 +26,22 @@ const nextConfig = {
   // Required to support PostHog trailing slash API requests
   skipTrailingSlashRedirect: true,
 
-  // PostHog reverse proxy — routes ingestion through the app to avoid ad-blockers
+  // Rewrites: PostHog reverse proxy + OAuth 2.1 MCP discovery well-known endpoints
   async rewrites() {
+    if (isMobile) return [];
     return [
+      {
+        source: '/.well-known/oauth-protected-resource',
+        destination: '/api/oauth/protected-resource',
+      },
+      {
+        source: '/.well-known/oauth-protected-resource/api/mcp',
+        destination: '/api/oauth/protected-resource',
+      },
+      {
+        source: '/.well-known/oauth-authorization-server',
+        destination: '/api/oauth/authorization-server',
+      },
       {
         source: '/ingest/static/:path*',
         destination: 'https://eu-assets.i.posthog.com/static/:path*',

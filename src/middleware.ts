@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 // Define arrays of public and protected paths
-const PROTECTED_PATHS = ['/budget', '/stats', '/account']
+const PROTECTED_PATHS = ['/budget', '/stats', '/account', '/connect']
 const AUTH_PATHS = ['/login', '/signup']
 
 export async function middleware(request: NextRequest) {
@@ -49,10 +49,15 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  // 4. User Logic: Redirect logged-in users away from auth pages
+  // 4. User Logic: Redirect logged-in users away from auth pages (preserving safe redirectTo)
   if (AUTH_PATHS.includes(path)) {
     if (user) {
-      return NextResponse.redirect(new URL('/budget', request.url))
+      const redirectTo = request.nextUrl.searchParams.get('redirectTo')
+      const safeTarget =
+        redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//') && !redirectTo.includes('://')
+          ? redirectTo
+          : '/budget'
+      return NextResponse.redirect(new URL(safeTarget, request.url))
     }
   }
 

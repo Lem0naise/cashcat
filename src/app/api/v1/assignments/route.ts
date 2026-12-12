@@ -1,4 +1,5 @@
-import { getAdminClient, verifyApiKey } from '@/lib/auth-api';
+import { getAdminClient, hasScope, verifyApiKey } from '@/lib/auth-api';
+import { assignBudget, ServiceError } from '@/lib/cashcat-service';
 import { NextRequest } from 'next/server';
 import {
     apiData,
@@ -316,4 +317,41 @@ export async function GET(request: NextRequest) {
             },
         })
     );
+}
+
+export async function POST(request: NextRequest) {
+    const auth = await verifyApiKey(request);
+    if (!auth.isValid) return apiError(401, 'unauthorized', auth.error);
+    if (!hasScope(auth, 'mcp:write')) {
+        return apiError(403, 'insufficient_scope', 'This API key is read-only. Create a read_write key to update assignments.');
+    }
+
+    const dryRunParsed = parseBooleanParam(new URL(request.url).searchParams.get('dry_run'), 'dry_run', false);
+    if (!dryRunParsed.ok) return dryRunParsed.response;
+
+    let body: Record<string, any>;
+    try {
+        body = await request.json();
+    } catch {
+        return apiError(400, 'invalid_body', 'Invalid JSON body.');
+    }
+
+    try {
+        const result = await assignBudget(auth.userId, {
+            category_id: body.category_id,
+            category_name: body.category_name,
+            month: body.month,
+            assigned: body.assigned,
+            delta: body.delta,
+            dry_run: body.dry_run ?? dryRunParsed.value,
+        });
+        return apiData(result);
+    } catch (err) {
+        if (err instanceof ServiceError) return apiError(err.status, err.code, err.message, err.details);
+        return apiError(500, 'upsert_failed', err instanceof Error ? err.message : 'Failed to update assignment');
+    }
+}
+
+export async function PUT(request: NextRequest) {
+    return POST(request);
 }
