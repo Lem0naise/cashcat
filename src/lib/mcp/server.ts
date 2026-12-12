@@ -5,11 +5,13 @@ import {
     createAccount,
     createCategory,
     createGroup,
+    createRecurringTransaction,
     createTransaction,
     createTransfer,
     deleteAccount,
     deleteCategory,
     deleteGroup,
+    deleteRecurringTransaction,
     deleteTransaction,
     deleteTransfer,
     getBudgetLeft,
@@ -23,6 +25,7 @@ import {
     listCategories,
     listGroups,
     listReconciliations,
+    listRecurringTransactions,
     listTransactions,
     listTransfers,
     listVendorMappings,
@@ -30,7 +33,9 @@ import {
     manageVendor,
     markTransactionsReviewed,
     moveBudget,
+    processDueRecurring,
     reconcileAccount,
+    RECURRING_FREQUENCIES,
     ServiceError,
     setMonthNote,
     setVendorMapping,
@@ -38,6 +43,7 @@ import {
     updateAccount,
     updateCategory,
     updateGroup,
+    updateRecurringTransaction,
     updateSettings,
     updateTransaction,
     updateTransfer,
@@ -78,6 +84,7 @@ const GET_ENDPOINTS = [
     'groups',
     'transactions',
     'transfers',
+    'recurring',
     'vendors',
     'vendor_mappings',
     'reconciliations',
@@ -307,6 +314,16 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             offset: asNumber(q.offset),
                         })),
                     };
+                case 'recurring':
+                    return {
+                        endpoint,
+                        data: await listRecurringTransactions(auth.userId, {
+                            is_active: asBoolean(q.is_active),
+                            only_due: asBoolean(q.only_due),
+                            as_of_date: asString(q.as_of_date),
+                            frequency: asString(q.frequency) as any,
+                        }),
+                    };
                 case 'vendors':
                     return { endpoint, data: await listVendors(auth.userId, asString(q.q)) };
                 case 'vendor_mappings':
@@ -354,10 +371,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     {
         name: 'cashcat_create_transaction',
         description:
-            'Log a single transaction (payment, income, or starting balance). Accepts category_name or category_id, account_name or account_id (defaults to primary account), auto-suggests category if omitted, checks for duplicates, and supports dry_run preview and idempotency_key.',
+            'Log a single or split transaction (payment, income, or starting balance). Pass splits[] to split one receipt across multiple categories cleanly (linked by split_group_id). Accepts category_name or category_id, account_name or account_id, auto-suggests category if omitted, checks duplicates, and supports dry_run and idempotency_key.',
         requiredScope: 'mcp:write',
         annotations: {
-            title: 'Create Transaction',
+            title: 'Create Transaction (Single or Split)',
             readOnlyHint: false,
             destructiveHint: false,
             idempotentHint: true,
@@ -366,20 +383,36 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         inputSchema: {
             type: 'object',
             additionalProperties: false,
-            required: ['amount', 'date'],
+            required: ['date'],
             properties: {
                 amount: {
                     type: 'number',
-                    description: 'Transaction amount. Sign is automatically normalized (payments stored negative, income positive).',
+                    description: 'Transaction total amount (required unless splits[] is provided; if both are provided, legs must sum to amount). Sign is normalized automatically.',
                 },
                 date: { type: 'string', description: 'Transaction date in YYYY-MM-DD format.' },
                 vendor: { type: 'string', description: 'Merchant/payee name (e.g. "Sainsbury\'s").' },
                 description: { type: 'string', description: 'Optional memo/notes (e.g. receipt items).' },
                 type: { type: 'string', enum: ['payment', 'income', 'starting'], default: 'payment' },
-                category_name: { type: 'string', description: 'Budget category name (case-insensitive match). Required for payments unless auto-suggested.' },
+                category_name: { type: 'string', description: 'Budget category name (case-insensitive match). Required for single payments unless auto-suggested.' },
                 category_id: { type: 'string', description: 'Optional category UUID (alternative to category_name).' },
                 account_name: { type: 'string', description: 'Optional account name (defaults to user default account).' },
                 account_id: { type: 'string', description: 'Optional account UUID.' },
+                splits: {
+                    type: 'array',
+                    minItems: 2,
+                    maxItems: 30,
+                    description: 'Optional split legs for multi-category receipts (e.g. £35 Groceries + £13 Household).',
+                    items: {
+                        type: 'object',
+                        required: ['amount'],
+                        properties: {
+                            amount: { type: 'number' },
+                            category_name: { type: 'string' },
+                            category_id: { type: 'string' },
+                            description: { type: 'string' },
+                        },
+                    },
+                },
                 needs_review: { type: 'boolean', description: 'Flag transaction for quick user review in CashCat UI (default true for MCP).' },
                 idempotency_key: { type: 'string', description: 'Optional unique key to prevent accidental double-logging on retries.' },
                 skip_if_duplicate: { type: 'boolean', default: false, description: 'If true, skips insert when a likely duplicate exists.' },
@@ -388,7 +421,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
         handler: async (args, auth) =>
             createTransaction(auth.userId, {
-                amount: asNumber(args.amount) as number,
+                amount: asNumber(args.amount),
                 date: asString(args.date) || '',
                 vendor: asString(args.vendor),
                 description: asNullableString(args.description),
@@ -397,6 +430,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 category_name: asString(args.category_name),
                 account_id: asNullableString(args.account_id),
                 account_name: asString(args.account_name),
+                splits: Array.isArray(args.splits) ? (args.splits as any[]) : undefined,
                 needs_review: asBoolean(args.needs_review),
                 idempotency_key: asString(args.idempotency_key),
                 skip_if_duplicate: asBoolean(args.skip_if_duplicate),
@@ -557,6 +591,198 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             markTransactionsReviewed(auth.userId, {
                 ids: Array.isArray(args.ids) ? args.ids.map(String) : undefined,
                 all: asBoolean(args.all),
+            }),
+    },
+
+    // ── Recurring & Scheduled Transactions ───────────────────────────────────
+    {
+        name: 'cashcat_list_recurring',
+        description:
+            'List scheduled & recurring transactions (rent, salary, subscriptions, bills), including whether each schedule is currently due.',
+        requiredScope: 'mcp:read',
+        annotations: {
+            title: 'List Recurring Transactions',
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                is_active: { type: 'boolean', description: 'Filter by active/paused schedules.' },
+                only_due: { type: 'boolean', default: false, description: 'If true, returns only schedules due on or before as_of_date.' },
+                as_of_date: { type: 'string', description: 'Optional YYYY-MM-DD date to check due status (defaults to today).' },
+                frequency: { type: 'string', enum: [...RECURRING_FREQUENCIES] },
+            },
+        },
+        handler: async (args, auth) =>
+            listRecurringTransactions(auth.userId, {
+                is_active: asBoolean(args.is_active),
+                only_due: asBoolean(args.only_due),
+                as_of_date: asString(args.as_of_date),
+                frequency: asString(args.frequency) as any,
+            }),
+    },
+    {
+        name: 'cashcat_create_recurring',
+        description:
+            'Create a recurring or scheduled transaction (e.g. monthly rent, weekly groceries, salary, or a one-off future scheduled bill). Accepts category_name and account_name.',
+        requiredScope: 'mcp:write',
+        annotations: {
+            title: 'Create Recurring / Scheduled Transaction',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['vendor', 'amount', 'frequency', 'next_date'],
+            properties: {
+                vendor: { type: 'string', description: 'Payee/source (e.g. "Landlord", "Spotify", "Employer Salary").' },
+                amount: { type: 'number', description: 'Amount (sign normalized by type).' },
+                type: { type: 'string', enum: ['payment', 'income'], default: 'payment' },
+                frequency: { type: 'string', enum: [...RECURRING_FREQUENCIES], description: 'daily, weekly, biweekly, monthly, quarterly, yearly, or once (for a single scheduled future transaction).' },
+                next_date: { type: 'string', description: 'Next due date in YYYY-MM-DD.' },
+                end_date: { type: ['string', 'null'], description: 'Optional end date in YYYY-MM-DD.' },
+                description: { type: 'string' },
+                category_name: { type: 'string' },
+                category_id: { type: 'string' },
+                account_name: { type: 'string' },
+                account_id: { type: 'string' },
+                auto_post: { type: 'boolean', default: false, description: 'If true, eligible for automatic posting when due.' },
+                dry_run: { type: 'boolean', default: false },
+            },
+        },
+        handler: async (args, auth) =>
+            createRecurringTransaction(auth.userId, {
+                vendor: asString(args.vendor) || '',
+                amount: asNumber(args.amount) as number,
+                type: (asString(args.type) as any) || 'payment',
+                frequency: asString(args.frequency) as any,
+                next_date: asString(args.next_date) || '',
+                end_date: args.end_date === undefined ? undefined : asNullableString(args.end_date),
+                description: asNullableString(args.description),
+                category_id: asNullableString(args.category_id),
+                category_name: asString(args.category_name),
+                account_id: asNullableString(args.account_id),
+                account_name: asString(args.account_name),
+                auto_post: asBoolean(args.auto_post),
+                dry_run: asBoolean(args.dry_run),
+            }),
+    },
+    {
+        name: 'cashcat_update_recurring',
+        description:
+            'Update, pause/resume (is_active), or skip the next occurrence (skip_next=true) of a recurring/scheduled transaction.',
+        requiredScope: 'mcp:write',
+        annotations: {
+            title: 'Update Recurring Transaction',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id'],
+            properties: {
+                id: { type: 'string' },
+                vendor: { type: 'string' },
+                amount: { type: 'number' },
+                type: { type: 'string', enum: ['payment', 'income'] },
+                description: { type: ['string', 'null'] },
+                category_name: { type: 'string' },
+                category_id: { type: ['string', 'null'] },
+                account_name: { type: 'string' },
+                account_id: { type: 'string' },
+                frequency: { type: 'string', enum: [...RECURRING_FREQUENCIES] },
+                next_date: { type: 'string' },
+                end_date: { type: ['string', 'null'] },
+                auto_post: { type: 'boolean' },
+                is_active: { type: 'boolean' },
+                skip_next: { type: 'boolean', default: false, description: 'Advance next_date to the following period without posting a transaction.' },
+                dry_run: { type: 'boolean', default: false },
+            },
+        },
+        handler: async (args, auth) =>
+            updateRecurringTransaction(auth.userId, {
+                id: asString(args.id) || '',
+                vendor: asString(args.vendor),
+                amount: asNumber(args.amount),
+                type: asString(args.type) as any,
+                description: args.description === undefined ? undefined : asNullableString(args.description),
+                category_id: args.category_id === undefined ? undefined : asNullableString(args.category_id),
+                category_name: asString(args.category_name),
+                account_id: asString(args.account_id),
+                account_name: asString(args.account_name),
+                frequency: asString(args.frequency) as any,
+                next_date: asString(args.next_date),
+                end_date: args.end_date === undefined ? undefined : asNullableString(args.end_date),
+                auto_post: asBoolean(args.auto_post),
+                is_active: asBoolean(args.is_active),
+                skip_next: asBoolean(args.skip_next),
+                dry_run: asBoolean(args.dry_run),
+            }),
+    },
+    {
+        name: 'cashcat_delete_recurring',
+        description: 'Delete a recurring/scheduled transaction rule (does not delete already-posted past transactions).',
+        requiredScope: 'mcp:write',
+        annotations: {
+            title: 'Delete Recurring Transaction',
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id'],
+            properties: {
+                id: { type: 'string' },
+                dry_run: { type: 'boolean', default: false },
+            },
+        },
+        handler: async (args, auth) =>
+            deleteRecurringTransaction(auth.userId, {
+                id: asString(args.id) || '',
+                dry_run: asBoolean(args.dry_run),
+            }),
+    },
+    {
+        name: 'cashcat_process_due_recurring',
+        description:
+            'Post all due recurring/scheduled transactions up to as_of_date (idempotent — never double-posts the same date) and advance each schedule to its next date.',
+        requiredScope: 'mcp:write',
+        annotations: {
+            title: 'Post Due Recurring Transactions',
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        },
+        inputSchema: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+                as_of_date: { type: 'string', description: 'Optional YYYY-MM-DD cutoff (defaults to today).' },
+                ids: { type: 'array', items: { type: 'string' }, description: 'Optional specific recurring schedule IDs to post.' },
+                auto_post_only: { type: 'boolean', default: false },
+                dry_run: { type: 'boolean', default: false },
+            },
+        },
+        handler: async (args, auth) =>
+            processDueRecurring(auth.userId, {
+                as_of_date: asString(args.as_of_date),
+                ids: Array.isArray(args.ids) ? args.ids.map(String) : undefined,
+                auto_post_only: asBoolean(args.auto_post_only),
+                dry_run: asBoolean(args.dry_run),
             }),
     },
 
@@ -1263,9 +1489,9 @@ export function buildPromptMessages(name: string, args: Record<string, string>) 
                                 'I want to log a receipt into CashCat.',
                                 args.account_name ? `Use account "${args.account_name}".` : 'Use my default account unless the receipt specifies another.',
                                 'Please:',
-                                '1. Extract the vendor, date (YYYY-MM-DD), total amount, and brief item summary.',
-                                '2. Call cashcat_suggest_category for the vendor to pick the right budget category (or ask if ambiguous).',
-                                '3. Call cashcat_create_transaction with dry_run=true first to check for duplicates and verify resolved category/account.',
+                                '1. Extract the vendor, date (YYYY-MM-DD), total amount, and brief item summary. If the receipt spans multiple budget categories (e.g. Groceries + Household), break it into splits[].',
+                                '2. Call cashcat_suggest_category for the vendor (or each split group) to pick the right budget categories.',
+                                '3. Call cashcat_create_transaction (with splits[] if multi-category) and dry_run=true first to check for duplicates and verify resolved category/account.',
                                 '4. Show me a concise 1-line summary (Vendor, Date, Amount, Category, Account, Duplicate status) and ask to confirm—or if I already said to log it directly and there is no duplicate warning, go ahead and commit it.',
                             ].join('\n'),
                         },

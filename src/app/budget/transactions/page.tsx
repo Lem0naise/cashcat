@@ -33,6 +33,8 @@ import QuickAddRow from '../../components/quick-add-row';
 import { useContextMenu } from '../../components/transaction-context-menu';
 import SwipeableRow from '../../components/swipeable-row';
 import MascotMessage from '../../components/mascot-message';
+import RecurringModal from '../../components/recurring-modal';
+import { usePostRecurringOccurrences, useRecurringTransactions } from '../../hooks/useRecurring';
 import { createClient } from '../../utils/supabase';
 
 // Combined type for displaying both transactions and transfers
@@ -77,8 +79,75 @@ export default function Transactions() {
     const [showVendorManager, setShowVendorManager] = useState(false);
     const [showBulkEdit, setShowBulkEdit] = useState(false);
     const [bulkEditUncategorised, setBulkEditUncategorised] = useState(false);
+    const [showRecurringModal, setShowRecurringModal] = useState(false);
     const [filterNeedsReview, setFilterNeedsReview] = useState(false);
     const [markingReviewed, setMarkingReviewed] = useState(false);
+    const { data: recurringSchedules = [] } = useRecurringTransactions();
+    const postRecurringMutation = usePostRecurringOccurrences();
+    const autoPostedRef = useRef(false);
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const dueRecurring = recurringSchedules.filter((s) => s.is_active && s.next_date <= todayIso);
+
+    // Automatically post due schedules marked auto_post=true once per session
+    useEffect(() => {
+        if (autoPostedRef.current) return;
+        const autoDue = dueRecurring.filter((s) => s.auto_post);
+        if (autoDue.length > 0) {
+            autoPostedRef.current = true;
+            postRecurringMutation.mutate(autoDue, {
+                onSuccess: (res) => {
+                    if (res.postedCount > 0) {
+                        toast.success(`Auto-posted ${res.postedCount} scheduled transaction${res.postedCount === 1 ? '' : 's'}`);
+                    }
+                },
+            });
+        }
+    }, [dueRecurring, postRecurringMutation]);
+
+    const handleSplitSubmit = async (payload: {
+        date: string;
+        vendor: string;
+        type: string;
+        account_id: string;
+        description?: string;
+        splits: Array<{ category_id: string; amount: number; description?: string }>;
+    }) => {
+        try {
+            const supabaseClient = createClient();
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session?.user?.id) {
+                toast.error('Please sign in again');
+                return;
+            }
+            const splitGroupId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+            const nowIso = new Date().toISOString();
+            const rows = payload.splits.map((leg) => ({
+                user_id: session.user.id,
+                account_id: payload.account_id,
+                category_id: leg.category_id,
+                amount: payload.type === 'payment' ? -Math.abs(leg.amount) : Math.abs(leg.amount),
+                date: payload.date,
+                vendor: payload.vendor,
+                description: leg.description || payload.description || null,
+                type: payload.type,
+                split_group_id: splitGroupId,
+                source: 'manual',
+                created_at: nowIso,
+            }));
+
+            let res = await (supabaseClient.from('transactions') as any).insert(rows);
+            if (res.error && (res.error.message?.includes('split_group_id') || res.error.message?.includes('source'))) {
+                const stripped = rows.map(({ split_group_id: _s, source: _src, ...rest }) => rest);
+                res = await (supabaseClient.from('transactions') as any).insert(stripped);
+            }
+            if (res.error) throw res.error;
+            await syncAll();
+            toast.success(`Added split transaction (${payload.splits.length} categories)`);
+        } catch (err) {
+            toast.error(err instanceof Error ? err.message : 'Failed to save split transaction');
+        }
+    };
     const mobileSearchRef = useRef<HTMLInputElement>(null);
     const quickAddAmountRef = useRef<HTMLInputElement>(null);
     const desktopMenuRef = useRef<HTMLDivElement>(null);
@@ -88,19 +157,11 @@ export default function Transactions() {
     const [showProGate, setShowProGate] = useState<'import' | 'export' | null>(null);
 
     const handleOpenImport = () => {
-        if (!subscription?.isActive && importCount >= FREE_IMPORT_LIMIT) {
-            setShowProGate('import');
-        } else {
-            setShowImportModal(true);
-        }
+        setShowImportModal(true);
     };
 
     const handleOpenExport = () => {
-        if (!subscription?.isActive && exportCount >= FREE_EXPORT_LIMIT) {
-            setShowProGate('export');
-        } else {
-            setShowExportModal(true);
-        }
+        setShowExportModal(true);
     };
 
     const loading = loadingTransactions || loadingTransfers;
@@ -791,6 +852,28 @@ export default function Transactions() {
                                              <span className="text-sm">Import</span>
                                          </button>
                                          <button
+                                             onClick={() => {
+                                                 setShowRecurringModal(true);
+                                                 setShowMobileMenu(false);
+                                             }}
+                                             className="w-full text-left px-4 py-3 flex items-center justify-between hover:bg-white/5 transition-colors border-t border-white/[.08]"
+                                         >
+                                             <span className="flex items-center gap-3">
+                                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                     <rect x="3" y="4" width="18" height="18" rx="2" />
+                                                     <line x1="16" y1="2" x2="16" y2="6" />
+                                                     <line x1="8" y1="2" x2="8" y2="6" />
+                                                     <line x1="3" y1="10" x2="21" y2="10" />
+                                                 </svg>
+                                                 <span className="text-sm">Scheduled</span>
+                                             </span>
+                                             {dueRecurring.length > 0 && (
+                                                 <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-green text-black">
+                                                     {dueRecurring.length}
+                                                 </span>
+                                             )}
+                                         </button>
+                                         <button
                                               onClick={() => {
                                                   setShowVendorManager(true);
                                                   setShowMobileMenu(false);
@@ -889,6 +972,25 @@ export default function Transactions() {
                                         </g>
                                     </svg>
                                     <p className="hidden lg:inline">{isSyncing ? 'Syncing...' : 'Sync'}</p>
+                                </button>
+
+                                <button
+                                    title="Recurring & Scheduled Transactions"
+                                    onClick={() => setShowRecurringModal(true)}
+                                    className="relative flex items-center gap-2 p-2 rounded-lg transition-all hover:bg-white/[.05] opacity-75 hover:opacity-100"
+                                >
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                        <rect x="3" y="4" width="18" height="18" rx="2" />
+                                        <line x1="16" y1="2" x2="16" y2="6" />
+                                        <line x1="8" y1="2" x2="8" y2="6" />
+                                        <line x1="3" y1="10" x2="21" y2="10" />
+                                    </svg>
+                                    <p className="hidden lg:inline text-sm">Scheduled</p>
+                                    {dueRecurring.length > 0 && (
+                                        <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-green text-black">
+                                            {dueRecurring.length}
+                                        </span>
+                                    )}
                                 </button>
 
                                 <button
@@ -1008,6 +1110,43 @@ export default function Transactions() {
                             </p>
                         </div>
 
+
+                        {/* Due Scheduled / Recurring Banner */}
+                        {dueRecurring.length > 0 && (
+                            <div className="rounded-lg bg-blue/10 border border-blue/25 border-b-4 border-b-blue/50 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 md:p-4 mb-3 md:mb-4">
+                                <div>
+                                    <p className="text-sm font-semibold text-white">
+                                        {dueRecurring.length} scheduled transaction{dueRecurring.length === 1 ? '' : 's'} due
+                                    </p>
+                                    <p className="text-xs text-white/60">
+                                        {dueRecurring.slice(0, 3).map((d) => d.vendor).join(', ')}
+                                        {dueRecurring.length > 3 ? ` + ${dueRecurring.length - 3} more` : ''}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                        onClick={() => setShowRecurringModal(true)}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white/5 hover:bg-white/10 text-white border border-white/15"
+                                    >
+                                        Manage
+                                    </button>
+                                    <button
+                                        disabled={postRecurringMutation.isPending}
+                                        onClick={() => {
+                                            postRecurringMutation.mutate(dueRecurring, {
+                                                onSuccess: (res) => {
+                                                    toast.success(`Posted ${res.postedCount} scheduled transaction${res.postedCount === 1 ? '' : 's'}`);
+                                                },
+                                                onError: () => toast.error('Failed to post due transactions'),
+                                            });
+                                        }}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-green text-black hover:bg-green-dark disabled:opacity-50"
+                                    >
+                                        {postRecurringMutation.isPending ? 'Posting…' : `Post All (${dueRecurring.length})`}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
 
                         {/* AI / MCP Review Banner */}
                         {(() => {
@@ -1255,6 +1394,30 @@ export default function Transactions() {
                                                                                              MCP
                                                                                          </span>
                                                                                      )}
+                                                                                     {(transaction as any).source === 'shortcut' && (
+                                                                                         <span
+                                                                                             title="Logged via Apple Pay / Mobile Shortcut"
+                                                                                             className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-blue/15 text-blue border border-blue/30 shrink-0"
+                                                                                         >
+                                                                                             Auto
+                                                                                         </span>
+                                                                                     )}
+                                                                                     {(transaction as any).source === 'recurring' && (
+                                                                                         <span
+                                                                                             title="Posted from Recurring Schedule"
+                                                                                             className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/10 text-white/70 border border-white/15 shrink-0"
+                                                                                         >
+                                                                                             Recurring
+                                                                                         </span>
+                                                                                     )}
+                                                                                     {(transaction as any).split_group_id && (
+                                                                                         <span
+                                                                                             title="Part of a split receipt"
+                                                                                             className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 shrink-0"
+                                                                                         >
+                                                                                             Split
+                                                                                         </span>
+                                                                                     )}
                                                                                      {(transaction as any).needs_review && (
                                                                                          <span
                                                                                              title="Needs quick review"
@@ -1345,10 +1508,17 @@ export default function Transactions() {
                     isOpen={showModal}
                     onClose={closeModalFunc}
                     onSubmit={modalTransaction ? handleUpdateSubmit : handleSubmit}
+                    onSubmitSplit={handleSplitSubmit}
                     onDelete={handleDelete}
                     onSubmitTransfer={handleTransferSubmit}
                     onUpdateTransfer={handleTransferUpdate}
                     onDeleteTransfer={handleTransferDelete}
+                />
+
+                <RecurringModal
+                    isOpen={showRecurringModal}
+                    onClose={() => setShowRecurringModal(false)}
+                    formatAmount={formatAmount}
                 />
 
                 <BankCompareModal

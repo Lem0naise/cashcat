@@ -34,14 +34,15 @@ export default function ProSubscriptionDocs() {
             <p className="mb-4 text-white/80">Every essential piece of our zero-based budgeting engine — plus our full MCP server — is completely free forever. This includes:</p>
             <ul className="mb-8 text-white/80 space-y-2">
                 <li><strong>Full Read &amp; Write MCP Server &amp; REST API</strong> (connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code for free via OAuth 2.1 or scoped API keys).</li>
-                <li>Full zero-based budgeting (give every penny a job).</li>
-                <li>Tracking across multiple accounts (checking, savings, credit cards).</li>
+                <li><strong>Unlimited CSV &amp; JSON Imports and Exports</strong> — your data is always yours, never paywalled.</li>
+                <li>Full zero-based budgeting (give every penny a job) with recurring &amp; split transactions.</li>
+                <li>Tracking across up to 4 accounts (checking, savings, credit cards).</li>
                 <li>Budgeting for future months and rollovers.</li>
                 <li>Basic income vs. spending analytics and net worth tracking.</li>
             </ul>
 
             <h2 className="text-2xl font-bold mb-4">CashCat Pro (£2.99/mo or £24.99/yr)</h2>
-            <p className="mb-4 text-white/80">Upgrading to CashCat Pro unlocks advanced visual analytics and lifts account/CSV limits while directly funding independent hosting &amp; development:</p>
+            <p className="mb-4 text-white/80">Upgrading to CashCat Pro unlocks advanced visual analytics and unlimited accounts while directly funding independent hosting &amp; development:</p>
 
             <div className="space-y-6 mb-12">
                 <div className="glass-card-blue p-6 rounded-xl border border-white/5">
@@ -55,13 +56,8 @@ export default function ProSubscriptionDocs() {
                 </div>
 
                 <div className="glass-card-blue p-6 rounded-xl border border-white/5">
-                    <h3 className="text-lg font-bold text-white mb-2 mt-0">Unlimited Data Imports & Exports</h3>
-                    <p className="text-white/70 text-sm m-0">Need to bring in historical data or export your ledger for a detailed spreadsheet analysis? Pro gives you unlimited CSV import/export capabilities, asserting ultimate control over your own raw data.</p>
-                </div>
-
-                <div className="glass-card-blue p-6 rounded-xl border border-white/5">
-                    <h3 className="text-lg font-bold text-white mb-2 mt-0">Custom Date Range Analytics</h3>
-                    <p className="text-white/70 text-sm m-0">Dial into exactly how you performed over highly specific lengths of time. Filter your analytics views beyond basic monthly tracking to exact date ranges.</p>
+                    <h3 className="text-lg font-bold text-white mb-2 mt-0">Full Historical Analytics &amp; Custom Date Ranges</h3>
+                    <p className="text-white/70 text-sm m-0">Dial into exactly how you performed over any time window beyond 3 months. Filter your analytics views to custom date ranges, yearly trends, and deep category comparisons.</p>
                 </div>
             </div>
 

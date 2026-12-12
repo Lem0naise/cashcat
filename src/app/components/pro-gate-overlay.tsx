@@ -17,8 +17,8 @@ interface ProGateOverlayProps {
 const PRO_FEATURES = [
     { label: 'Money Flow diagram — see where every penny goes at a glance' },
     { label: 'Full history beyond 3 months & custom date ranges' },
-    { label: 'Unlimited accounts, CSV imports, and data exports' },
-    { label: 'Directly supports independent, open-source development (MCP stays 100% free!)' },
+    { label: 'Unlimited bank, savings, and credit card accounts' },
+    { label: 'Directly supports independent, open-source development (MCP, CSV & JSON stay 100% free!)' },
 ];
 
 /**

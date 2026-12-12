@@ -64,18 +64,24 @@ describe('CashCat MCP Server (Streamable HTTP v2)', () => {
         expect(res).toBeNull();
     });
 
-    it('lists all 28 read/write tools with annotations for read_write tokens', async () => {
+    it('lists all 33 read/write tools with annotations for read_write tokens', async () => {
         const res = await handleJsonRpcMessage(
             { jsonrpc: '2.0', id: 2, method: 'tools/list' },
             READ_WRITE_AUTH
         );
         const tools = (res?.result as any).tools;
         expect(tools.length).toBe(MCP_TOOLS.length);
-        expect(tools.length).toBe(28);
+        expect(tools.length).toBe(33);
 
         const deleteTx = tools.find((t: any) => t.name === 'cashcat_delete_transaction');
         expect(deleteTx.annotations.destructiveHint).toBe(true);
         expect(deleteTx.annotations.readOnlyHint).toBe(false);
+
+        const createTx = tools.find((t: any) => t.name === 'cashcat_create_transaction');
+        expect(createTx.inputSchema.properties.splits).toBeDefined();
+
+        const recurringTool = tools.find((t: any) => t.name === 'cashcat_create_recurring');
+        expect(recurringTool).toBeDefined();
 
         const overview = tools.find((t: any) => t.name === 'cashcat_financial_overview');
         expect(overview.annotations.readOnlyHint).toBe(true);
@@ -87,7 +93,7 @@ describe('CashCat MCP Server (Streamable HTTP v2)', () => {
             READ_ONLY_AUTH
         );
         const tools = (res?.result as any).tools;
-        expect(tools.length).toBe(4);
+        expect(tools.length).toBe(5);
         expect(tools.every((t: any) => t.annotations.readOnlyHint === true)).toBe(true);
     });
 

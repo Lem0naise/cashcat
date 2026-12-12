@@ -460,21 +460,6 @@ export default function ExportModal({ isOpen, onClose, transactions = [], budget
 
                     {/* Footer */}
                     <div className="p-6 border-t border-white/10 bg-[#151515] flex flex-col gap-3">
-                        {/* Usage indicator for free users */}
-                        {!subscription?.isActive && (
-                            <div className={`flex items-center gap-2 text-xs ${exportCount >= FREE_EXPORT_LIMIT
-                                    ? 'text-orange-300'
-                                    : 'text-white/40'
-                                }`}>
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0">
-                                    <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />
-                                </svg>
-                                {exportCount >= FREE_EXPORT_LIMIT
-                                    ? `Free export limit reached (${exportCount}/${FREE_EXPORT_LIMIT} used) — upgrade to Pro for unlimited exports`
-                                    : `${FREE_EXPORT_LIMIT - exportCount} of ${FREE_EXPORT_LIMIT} free exports remaining`
-                                }
-                            </div>
-                        )}
                         <div className="flex justify-end gap-3">
                             <button
                                 onClick={onClose}

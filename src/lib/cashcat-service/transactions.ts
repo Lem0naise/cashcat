@@ -1,4 +1,5 @@
 import { getAdminClient } from '@/lib/auth-api';
+import { randomUUID } from 'crypto';
 import {
     detectDuplicates,
     detectInternalDuplicates,
@@ -10,6 +11,7 @@ import {
     assertValidDate,
     assertValidMonth,
     getMonthBounds,
+    getTodayDate,
     idempotencyUuid,
     resolveAccount,
     resolveCategory,
@@ -17,7 +19,105 @@ import {
     ServiceError,
 } from './helpers';
 
-export type TransactionSource = 'manual' | 'csv' | 'api' | 'mcp';
+export type TransactionSource = 'manual' | 'csv' | 'api' | 'mcp' | 'recurring' | 'shortcut';
+
+/**
+ * Parse currency-formatted amount strings (e.g. "£12.50", "-$4.99", "GBP 19.00") into a finite number.
+ */
+export function parseFlexibleAmount(raw: unknown): number | null {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw
+        .trim()
+        .replace(/^(GBP|USD|EUR|CAD|AUD)\s*/i, '')
+        .replace(/[£$€,\s]/g, '');
+    if (!cleaned) return null;
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? num : null;
+}
+
+/**
+ * Normalize a flexible date value (YYYY-MM-DD or ISO timestamp) into YYYY-MM-DD,
+ * defaulting to today if omitted.
+ */
+export function normalizeFlexibleDate(raw?: unknown): string {
+    if (raw === undefined || raw === null || raw === '') return getTodayDate();
+    if (typeof raw !== 'string') return getTodayDate();
+    const trimmed = raw.trim();
+    const ymdMatch = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (ymdMatch) return assertValidDate(ymdMatch[1], 'date');
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+        return parsed.toISOString().slice(0, 10);
+    }
+    throw new ServiceError(400, 'invalid_parameter', `Invalid date '${trimmed}'. Use YYYY-MM-DD or ISO timestamp.`);
+}
+
+export interface ParsedBankNotification {
+    amount: number;
+    vendor: string;
+    type: 'payment' | 'income';
+    description: string;
+}
+
+/**
+ * Deterministic parser for UK/EU/US mobile bank push notifications
+ * (Monzo, Starling, Chase, Revolut, HSBC, Barclays, Amex) used by Android MacroDroid / Tasker.
+ */
+export function parseBankNotification(notificationText: string, notificationTitle?: string | null): ParsedBankNotification | null {
+    const text = (notificationText || '').trim();
+    const title = (notificationTitle || '').trim();
+    const combined = [title, text].filter(Boolean).join(' — ');
+    if (!text && !title) return null;
+
+    // Match currency amount: £12.50, $4.99, €25.00, GBP 12.50
+    const amountRegex = /(?:£|\$|€|GBP\s*|USD\s*|EUR\s*)(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i;
+    const amountMatch = text.match(amountRegex) || title.match(amountRegex);
+    if (!amountMatch) return null;
+
+    const amount = Number(amountMatch[1].replace(/,/g, ''));
+    if (!Number.isFinite(amount) || amount <= 0) return null;
+
+    const lower = `${title} ${text}`.toLowerCase();
+    const isIncome =
+        /\b(received|paid you|sent you|refund from|refunded|incoming|deposit|credited|salary)\b/i.test(lower);
+    const type: 'payment' | 'income' = isIncome ? 'income' : 'payment';
+
+    // Extract vendor from common UK/US bank notification formats:
+    // - "You spent £12.50 at Tesco Express"
+    // - "You paid £8.90 to Pret A Manger"
+    // - "Card payment of £19.99 at Amazon UK"
+    // - "£45.00 from Alex Smith"
+    // - Title: "Tesco Express", Text: "£12.50"
+    let vendor = '';
+    const atToFromMatch =
+        text.match(/\b(?:at|to|from)\s+([^.!?\n•|]+?)(?:\s+(?:using|with|on|via|for)\b|[.!?\n•|]|$)/i);
+    if (atToFromMatch && atToFromMatch[1].trim().length >= 2) {
+        vendor = atToFromMatch[1].trim();
+    } else if (
+        title &&
+        !/^(monzo|starling|starling bank|chase|revolut|barclays|hsbc|natwest|lloyds|santander|amex|transaction|payment|alert)$/i.test(title) &&
+        !amountRegex.test(title)
+    ) {
+        vendor = title;
+    } else {
+        // Fallback: strip the amount and boilerplate words
+        vendor = text
+            .replace(amountRegex, '')
+            .replace(/\b(you|spent|paid|received|card payment|payment|of|at|to|from|on|your|account)\b/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    vendor = vendor.replace(/^[-–—:,\s]+|[-–—:,\s]+$/g, '').slice(0, 120) || 'Bank Notification';
+
+    return {
+        amount: roundCurrency(amount),
+        vendor,
+        type,
+        description: combined.slice(0, 300),
+    };
+}
 
 export interface ListTransactionsOptions {
     month?: string;
@@ -155,12 +255,17 @@ async function insertTransactionRowsWithFallback(
     if (
         res.error &&
         res.error.message &&
-        (res.error.message.includes('source') || res.error.message.includes('needs_review'))
+        (res.error.message.includes('source') ||
+            res.error.message.includes('needs_review') ||
+            res.error.message.includes('split_group_id') ||
+            res.error.message.includes('recurring_id'))
     ) {
         const stripped = rows.map((row) => {
             const copy = { ...row };
             delete copy.source;
             delete copy.needs_review;
+            delete copy.split_group_id;
+            delete copy.recurring_id;
             return copy;
         });
         return (supabase.from('transactions') as any).insert(stripped).select('*');
@@ -168,9 +273,16 @@ async function insertTransactionRowsWithFallback(
     return res;
 }
 
-export interface CreateTransactionInput {
+export interface SplitLegInput {
     amount: number;
-    date: string;
+    category_id?: string | null;
+    category_name?: string | null;
+    description?: string | null;
+}
+
+export interface CreateTransactionInput {
+    amount?: number;
+    date?: string;
     vendor?: string | null;
     description?: string | null;
     type?: 'income' | 'payment' | 'starting';
@@ -184,20 +296,17 @@ export interface CreateTransactionInput {
     idempotency_key?: string;
     dry_run?: boolean;
     skip_if_duplicate?: boolean;
+    allow_uncategorized?: boolean;
+    splits?: SplitLegInput[];
 }
 
 export async function createTransaction(userId: string, input: CreateTransactionInput) {
-    if (!Number.isFinite(input.amount)) {
-        throw new ServiceError(400, 'validation_failed', 'amount must be a finite number.');
-    }
-
-    const date = assertValidDate(input.date, 'date');
+    const date = normalizeFlexibleDate(input.date);
     const type = input.type || 'payment';
     if (!['income', 'payment', 'starting'].includes(type)) {
         throw new ServiceError(400, 'validation_failed', "type must be 'payment', 'income', or 'starting'.");
     }
 
-    const amount = normalizeAmountSign(input.amount, type);
     const account = await resolveAccount(userId, {
         account_id: input.account_id,
         account_name: input.account_name,
@@ -205,6 +314,153 @@ export async function createTransaction(userId: string, input: CreateTransaction
     });
 
     const vendor = (input.vendor || input.description || 'Transaction').trim();
+    const source: TransactionSource = input.source || 'mcp';
+    const supabase = getAdminClient();
+
+    // ── Split Transaction Path ───────────────────────────────────────────────
+    if (Array.isArray(input.splits) && input.splits.length > 0) {
+        if (input.splits.length < 2) {
+            throw new ServiceError(400, 'validation_failed', 'splits must include at least 2 legs (or omit splits for a single transaction).');
+        }
+        if (input.splits.length > 30) {
+            throw new ServiceError(400, 'validation_failed', 'Maximum 30 split legs per transaction.');
+        }
+
+        const resolvedLegs: Array<{
+            amount: number;
+            category: { id: string; name: string } | null;
+            description: string | null;
+        }> = [];
+
+        let absSum = 0;
+        for (let i = 0; i < input.splits.length; i++) {
+            const leg = input.splits[i];
+            if (!Number.isFinite(leg.amount) || leg.amount === 0) {
+                throw new ServiceError(400, 'validation_failed', `splits[${i}].amount must be a non-zero finite number.`);
+            }
+            const legAmount = normalizeAmountSign(leg.amount, type);
+            absSum = roundCurrency(absSum + Math.abs(legAmount));
+
+            let legCat: { id: string; name: string } | null = null;
+            if (leg.category_id || leg.category_name) {
+                legCat = await resolveCategory(userId, {
+                    category_id: leg.category_id,
+                    category_name: leg.category_name,
+                });
+            } else if (type === 'payment' && !input.allow_uncategorized) {
+                const suggestion = await suggestCategoryForVendor(userId, {
+                    vendor,
+                    description: leg.description || input.description || undefined,
+                });
+                if (suggestion.best_match) {
+                    legCat = { id: suggestion.best_match.category_id, name: suggestion.best_match.category_name };
+                } else {
+                    throw new ServiceError(
+                        400,
+                        'validation_failed',
+                        `splits[${i}] requires category_id or category_name.`
+                    );
+                }
+            }
+
+            resolvedLegs.push({
+                amount: legAmount,
+                category: legCat,
+                description: leg.description?.trim() || input.description?.trim() || null,
+            });
+        }
+
+        if (input.amount !== undefined && Number.isFinite(input.amount)) {
+            const expectedAbs = roundCurrency(Math.abs(input.amount));
+            if (Math.abs(expectedAbs - absSum) > 0.01) {
+                throw new ServiceError(
+                    400,
+                    'validation_failed',
+                    `Split legs sum to ${absSum.toFixed(2)}, which does not match total amount ${expectedAbs.toFixed(2)}.`
+                );
+            }
+        }
+
+        const splitGroupId = input.idempotency_key
+            ? idempotencyUuid(userId, 'transactions:split_group', input.idempotency_key)
+            : randomUUID();
+
+        if (input.idempotency_key) {
+            const { data: existingLegs } = await supabase
+                .from('transactions')
+                .select('*')
+                .eq('user_id', userId)
+                .eq('split_group_id', splitGroupId);
+            if (existingLegs && existingLegs.length > 0) {
+                return {
+                    created: false,
+                    idempotent_replay: true,
+                    is_split: true,
+                    split_group_id: splitGroupId,
+                    total_amount: normalizeAmountSign(absSum, type),
+                    transactions: existingLegs,
+                };
+            }
+        }
+
+        const nowIso = new Date().toISOString();
+        const rows = resolvedLegs.map((leg, idx) => ({
+            ...(input.idempotency_key
+                ? { id: idempotencyUuid(userId, 'transactions:split_leg', `${input.idempotency_key}:${idx}`) }
+                : {}),
+            user_id: userId,
+            account_id: account.id,
+            amount: leg.amount,
+            date,
+            vendor,
+            description: leg.description,
+            vendor_id: input.vendor_id || null,
+            type,
+            category_id: leg.category?.id ?? null,
+            split_group_id: splitGroupId,
+            source,
+            needs_review: input.needs_review ?? (source === 'mcp' || source === 'shortcut'),
+            created_at: nowIso,
+        }));
+
+        if (input.dry_run) {
+            return {
+                dry_run: true,
+                valid: true,
+                is_split: true,
+                split_group_id: splitGroupId,
+                total_amount: normalizeAmountSign(absSum, type),
+                resolved_account: { id: account.id, name: account.name },
+                legs: resolvedLegs.map((leg, idx) => ({
+                    index: idx,
+                    amount: leg.amount,
+                    category: leg.category,
+                    description: leg.description,
+                })),
+            };
+        }
+
+        const { data, error } = await insertTransactionRowsWithFallback(rows);
+        if (error || !data?.length) {
+            throw new ServiceError(400, 'insert_failed', 'Failed to create split transaction.', error?.message);
+        }
+
+        return {
+            created: true,
+            is_split: true,
+            split_group_id: splitGroupId,
+            total_amount: normalizeAmountSign(absSum, type),
+            resolved_account: { id: account.id, name: account.name },
+            transactions: data,
+        };
+    }
+
+    // ── Single Transaction Path ──────────────────────────────────────────────
+    if (input.amount === undefined || !Number.isFinite(input.amount)) {
+        throw new ServiceError(400, 'validation_failed', 'amount must be a finite number.');
+    }
+
+    const amount = normalizeAmountSign(input.amount, type);
 
     let resolvedCategory: { id: string; name: string } | null = null;
     if (input.category_id || input.category_name) {
@@ -222,7 +478,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
                 id: suggestion.best_match.category_id,
                 name: suggestion.best_match.category_name,
             };
-        } else {
+        } else if (!input.allow_uncategorized) {
             throw new ServiceError(
                 400,
                 'validation_failed',
@@ -232,7 +488,6 @@ export async function createTransaction(userId: string, input: CreateTransaction
         }
     }
 
-    const supabase = getAdminClient();
     const insertId = input.idempotency_key
         ? idempotencyUuid(userId, 'transactions:post', input.idempotency_key)
         : undefined;
@@ -276,7 +531,6 @@ export async function createTransaction(userId: string, input: CreateTransaction
         }
         : null;
 
-    const source: TransactionSource = input.source || 'mcp';
     const insertPayload: Record<string, unknown> = {
         ...(insertId ? { id: insertId } : {}),
         user_id: userId,
@@ -289,7 +543,7 @@ export async function createTransaction(userId: string, input: CreateTransaction
         type,
         category_id: resolvedCategory?.id ?? null,
         source,
-        needs_review: input.needs_review ?? (source === 'mcp'),
+        needs_review: input.needs_review ?? (source === 'mcp' || source === 'shortcut' || resolvedCategory === null),
         created_at: new Date().toISOString(),
     };
 

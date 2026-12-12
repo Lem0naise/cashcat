@@ -4,6 +4,7 @@ import FloatingIconsBackground from './components/floating-icon-background';
 import TrafficCop from './components/traffic-cop';
 import WaitlistForm from './components/waitlist-form';
 import MascotLanding from './components/mascot-landing';
+import { LandingLivePreview } from './components/landing-live-preview';
 
 export const metadata = {
     title: 'CashCat - MCP-First Zero-Based Budgeting for Humans & AI Agents',
@@ -67,6 +68,12 @@ export default function Landing() {
                             MCP Docs
                         </Link>
                         <Link
+                            href="/learn"
+                            className="text-white/70 hover:text-white font-medium transition-colors hidden md:block text-sm"
+                        >
+                            Demo
+                        </Link>
+                        <Link
                             href="#pricing"
                             className="text-white/70 hover:text-white font-medium transition-colors hidden md:block text-sm"
                         >
@@ -126,10 +133,16 @@ export default function Landing() {
                             Start Budgeting Free
                         </Link>
                         <Link
-                            href="/docs/mcp"
+                            href="/learn"
                             className="px-8 py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 transition-all text-lg border border-white/15 backdrop-blur-sm whitespace-nowrap"
                         >
-                            Explore the MCP Server &rarr;
+                            Try Interactive Demo
+                        </Link>
+                        <Link
+                            href="/docs/mcp"
+                            className="px-6 py-4 bg-transparent text-green font-bold rounded-xl hover:bg-green/10 transition-all text-lg border border-green/30 whitespace-nowrap"
+                        >
+                            MCP Docs &rarr;
                         </Link>
                     </div>
 
@@ -155,6 +168,9 @@ export default function Landing() {
                     </div>
                 </div>
 
+                {/* Live Interactive UI Preview */}
+                <LandingLivePreview />
+
                 {/* Flagship MCP Workflow Showcase */}
                 <div className="max-w-7xl mx-auto mb-20">
                     <div className="glass-card-blue p-8 md:p-12 border border-green/25 rounded-3xl relative overflow-hidden">
@@ -179,11 +195,11 @@ export default function Landing() {
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
-                                        <span><strong>28 full-parity tools</strong>: transactions, bulk statements, budgets, transfers, accounts, reconciliation</span>
+                                        <span><strong>33 full-parity tools</strong>: split receipts, recurring bills, bulk statements, budgets, transfers &amp; reconciliation</span>
                                     </li>
                                     <li className="flex items-start gap-3">
                                         <span className="text-green font-bold mt-0.5">✓</span>
-                                        <span><strong>Built-in safety</strong>: duplicate detection, dry-run previews, read-only keys, and a 1-tap Review queue</span>
+                                        <span><strong>Apple Pay &amp; Android auto-log</strong>: instant real-time spend tracking via iOS Shortcuts &amp; Monzo/Starling MacroDroid</span>
                                     </li>
                                 </ul>
                             </div>
@@ -320,15 +336,43 @@ export default function Landing() {
                                     <div className="absolute top-0 left-0 right-0 h-14 bg-black/50 z-20 backdrop-blur-md flex items-end justify-center pb-2">
                                         <div className="w-20 h-6 bg-black rounded-full"></div>
                                     </div>
-                                    <div className="p-4 pt-16 space-y-4">
-                                        <div className="h-24 bg-green/10 rounded-2xl border border-green/20 p-4">
-                                            <div className="w-16 h-4 bg-green/30 rounded mb-2"></div>
-                                            <div className="w-24 h-8 bg-green/50 rounded"></div>
+                                    <div className="p-3.5 pt-16 space-y-3 text-left">
+                                        <div className="rounded-xl bg-green/15 border border-green/30 p-3">
+                                            <div className="text-[10px] text-white/55 uppercase tracking-wider">Monzo Current</div>
+                                            <div className="text-2xl font-black text-green tabular-nums">£1,248.40</div>
+                                            <div className="text-[10px] text-white/60 mt-0.5">Apple Pay Auto-Log · Active</div>
                                         </div>
-                                        <div className="space-y-2">
-                                            <div className="h-14 bg-white/5 rounded-xl border border-white/5"></div>
-                                            <div className="h-14 bg-white/5 rounded-xl border border-white/5"></div>
-                                            <div className="h-14 bg-white/5 rounded-xl border border-white/5"></div>
+                                        <div className="p-2.5 rounded-xl bg-white/[.05] border border-white/10 space-y-1.5">
+                                            <div className="flex justify-between text-xs">
+                                                <span className="font-bold text-white">Groceries</span>
+                                                <span className="text-green font-bold tabular-nums">£139.60 left</span>
+                                            </div>
+                                            <div className="w-full h-1.5 rounded-full bg-white/10">
+                                                <div className="w-[45%] h-full rounded-full bg-green" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1.5 text-xs">
+                                            <div className="p-2.5 rounded-xl bg-white/[.04] border border-white/10 flex justify-between items-center">
+                                                <div>
+                                                    <div className="font-semibold text-white">Pret A Manger <span className="text-[9px] px-1 rounded bg-blue/20 text-blue ml-1">Auto</span></div>
+                                                    <div className="text-[10px] text-white/45">Dining Out · Just now</div>
+                                                </div>
+                                                <span className="text-reddy font-bold tabular-nums">-£5.40</span>
+                                            </div>
+                                            <div className="p-2.5 rounded-xl bg-white/[.04] border border-white/10 flex justify-between items-center">
+                                                <div>
+                                                    <div className="font-semibold text-white">Tesco <span className="text-[9px] px-1 rounded bg-green/20 text-green ml-1">MCP</span><span className="text-[9px] px-1 rounded bg-purple-500/20 text-purple-300 ml-1">Split</span></div>
+                                                    <div className="text-[10px] text-white/45">Groceries + Household</div>
+                                                </div>
+                                                <span className="text-reddy font-bold tabular-nums">-£48.00</span>
+                                            </div>
+                                            <div className="p-2.5 rounded-xl bg-white/[.04] border border-white/10 flex justify-between items-center">
+                                                <div>
+                                                    <div className="font-semibold text-white">Spotify <span className="text-[9px] px-1 rounded bg-white/10 text-white/60 ml-1">Recurring</span></div>
+                                                    <div className="text-[10px] text-white/45">Subscriptions · 14 Dec</div>
+                                                </div>
+                                                <span className="text-reddy font-bold tabular-nums">-£10.99</span>
+                                            </div>
                                         </div>
                                     </div>
                                     <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-green/20 to-transparent flex items-end justify-center pb-6"></div>
@@ -420,19 +464,21 @@ export default function Landing() {
                                 <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
-                                <span className="text-white/80">Full zero-based budgeting engine with rollovers</span>
+                                <span className="text-white/90">
+                                    <strong className="text-green">Unlimited CSV &amp; JSON Imports and Exports</strong> — never paywalled
+                                </span>
                             </li>
                             <li className="flex items-start gap-3">
                                 <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
-                                <span className="text-white/80">Multi-account tracking &amp; future month planning</span>
+                                <span className="text-white/80">Recurring bills, split receipts &amp; Apple Pay / Android shortcuts</span>
                             </li>
                             <li className="flex items-start gap-3">
                                 <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
-                                <span className="text-white/80">Core income &amp; spending reports</span>
+                                <span className="text-white/80">Full zero-based budgeting with rollovers &amp; future months</span>
                             </li>
                         </ul>
 
@@ -472,13 +518,7 @@ export default function Landing() {
                                 <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
-                                <span className="text-white/80"><strong className="text-white">Unlimited</strong> Accounts</span>
-                            </li>
-                            <li className="flex items-start gap-3">
-                                <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                </svg>
-                                <span className="text-white/80"><strong className="text-white">Unlimited</strong> CSV Imports &amp; Exports</span>
+                                <span className="text-white/80"><strong className="text-white">Unlimited</strong> Bank, Savings &amp; Credit Accounts</span>
                             </li>
                             <li className="flex items-start gap-3">
                                 <svg className="w-6 h-6 text-green flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

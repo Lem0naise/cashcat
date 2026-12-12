@@ -13,9 +13,14 @@ import { createClient } from '@/app/utils/supabase';
 
 const EXAMPLE_PROMPTS = [
     {
-        title: 'Log a Receipt Photo',
+        title: 'Log a Split Receipt Photo',
         badge: 'Receipts',
-        prompt: 'Here is a photo of my receipt. Extract the merchant, date, and total, suggest the best CashCat category, check for duplicates, and log it to CashCat.',
+        prompt: 'Here is a photo of my supermarket receipt. Split the food items into Groceries and the toiletries into Household using cashcat_create_transaction with splits[], preview with dry_run=true first, then log it.',
+    },
+    {
+        title: 'Set Up Recurring Bills',
+        badge: 'Scheduled',
+        prompt: 'Create monthly recurring transactions in CashCat for my £850 Rent on the 1st, £10.99 Spotify on the 14th, and £2,600 Salary income on the 28th.',
     },
     {
         title: 'Import a Bank Statement',
@@ -33,12 +38,7 @@ const EXAMPLE_PROMPTS = [
         prompt: 'My Monzo current account shows £1,245.50 today. Reconcile it against CashCat with cashcat_reconcile_account and help me find any missing transactions if there is a difference.',
     },
     {
-        title: 'Build a Budget From Scratch',
-        badge: 'Setup',
-        prompt: 'Check my current CashCat accounts and categories, then help me set up a clean zero-based budget for my monthly income with realistic category goals.',
-    },
-    {
-        title: 'Review AI-Logged Transactions',
+        title: 'Review AI & Auto-Logged Transactions',
         badge: 'Review',
         prompt: 'List any CashCat transactions where needs_review=true so I can double-check categories and mark them reviewed.',
     },
@@ -50,13 +50,23 @@ const TOOL_GROUPS = [
         tools: ['cashcat_financial_overview', 'cashcat_full_context', 'cashcat_get', 'cashcat_suggest_category'],
     },
     {
-        name: 'Transactions & Receipts',
+        name: 'Transactions, Receipts & Splits',
         tools: [
             'cashcat_create_transaction',
             'cashcat_bulk_create_transactions',
             'cashcat_update_transaction',
             'cashcat_delete_transaction',
             'cashcat_mark_reviewed',
+        ],
+    },
+    {
+        name: 'Recurring & Scheduled',
+        tools: [
+            'cashcat_list_recurring',
+            'cashcat_create_recurring',
+            'cashcat_update_recurring',
+            'cashcat_delete_recurring',
+            'cashcat_process_due_recurring',
         ],
     },
     {
@@ -91,10 +101,12 @@ const TOOL_GROUPS = [
     },
 ];
 
+const IOS_SHORTCUT_URL = process.env.NEXT_PUBLIC_IOS_SHORTCUT_URL || '';
+
 export default function ConnectAiPage() {
     const supabase = useMemo(() => createClient(), []);
     const isNative = Capacitor.isNativePlatform();
-    const [activeTab, setActiveTab] = useState<'oauth' | 'apikey'>('oauth');
+    const [activeTab, setActiveTab] = useState<'oauth' | 'apikey' | 'mobile'>('oauth');
     const [ApiKeyManager, setApiKeyManager] = useState<null | React.ComponentType>(null);
     const [grants, setGrants] = useState<OAuthGrant[]>([]);
     const [grantsLoading, setGrantsLoading] = useState(true);
@@ -104,6 +116,32 @@ export default function ConnectAiPage() {
         typeof window !== 'undefined' && !isNative
             ? `${window.location.origin}/api/mcp`
             : 'https://cashcat.app/api/mcp';
+
+    const txApiUrl =
+        typeof window !== 'undefined' && !isNative
+            ? `${window.location.origin}/api/v1/transactions`
+            : 'https://cashcat.app/api/v1/transactions';
+
+    const applePayPayload = JSON.stringify(
+        {
+            merchant: '<Shortcut Input: Merchant>',
+            amount: '<Shortcut Input: Amount>',
+            card: '<Shortcut Input: Card or Name>',
+            date: '<Current Date (ISO 8601)>',
+        },
+        null,
+        2
+    );
+
+    const macroDroidPayload = JSON.stringify(
+        {
+            notification_text: '{notification_text}',
+            notification_title: '{notification_title}',
+            account_name: 'Monzo',
+        },
+        null,
+        2
+    );
 
     useEffect(() => {
         if (!isNative) {
@@ -199,7 +237,7 @@ export default function ConnectAiPage() {
                                     OAuth 2.1 + Scoped Keys
                                 </span>
                                 <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-white/80 text-xs font-semibold">
-                                    28 Tools · Full UI Parity
+                                    33 Tools · Full UI Parity
                                 </span>
                             </div>
 
@@ -262,6 +300,16 @@ export default function ConnectAiPage() {
                                 >
                                     API Key (Claude Code, Cursor, OpenCode, T3)
                                 </button>
+                                <button
+                                    onClick={() => setActiveTab('mobile')}
+                                    className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
+                                        activeTab === 'mobile'
+                                            ? 'bg-green text-black'
+                                            : 'bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
+                                    }`}
+                                >
+                                    Apple Pay &amp; Android Auto-Log
+                                </button>
                             </div>
 
                             {activeTab === 'oauth' ? (
@@ -296,7 +344,7 @@ export default function ConnectAiPage() {
                                         </li>
                                     </ol>
                                 </div>
-                            ) : (
+                            ) : activeTab === 'apikey' ? (
                                 <div className="space-y-4">
                                     <p className="text-sm text-white/75 leading-relaxed">
                                         Best for developer tools and terminal agents. Create a scoped API key below, then paste one of these configs:
@@ -333,6 +381,90 @@ export default function ConnectAiPage() {
                                             <pre className="bg-black/50 p-3.5 rounded-xl border border-white/10 font-mono text-xs overflow-x-auto text-white/85">
                                                 {genericJson}
                                             </pre>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-6">
+                                    <p className="text-sm text-white/75 leading-relaxed">
+                                        Get <strong className="text-white">instant real-time auto-logging with zero Open Banking</strong>.
+                                        Every spend auto-categorizes by merchant, matches your card/account, and appears tagged{' '}
+                                        <code className="text-green">Auto</code> + <code className="text-amber-300">Review</code>.
+                                    </p>
+
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                        {/* iOS Apple Pay Shortcut Card */}
+                                        <div className="p-4 sm:p-5 rounded-xl bg-white/[.04] border border-white/10 space-y-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <h3 className="font-bold text-base text-white">iPhone · Apple Pay (60s Setup)</h3>
+                                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-green/20 text-green">
+                                                    iOS Shortcuts
+                                                </span>
+                                            </div>
+                                            {IOS_SHORTCUT_URL && (
+                                                <a
+                                                    href={IOS_SHORTCUT_URL}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="block w-full py-2.5 px-4 rounded-lg bg-green text-black font-bold text-sm text-center hover:bg-green-dark transition-colors"
+                                                >
+                                                    Install 1-Click iCloud Shortcut &rarr;
+                                                </a>
+                                            )}
+                                            <ol className="list-decimal ml-4 space-y-1.5 text-xs text-white/75 leading-relaxed">
+                                                <li>Create a <strong>Read &amp; Write</strong> API key below.</li>
+                                                <li>Open Apple <strong>Shortcuts &rarr; Automation &rarr; + &rarr; Transaction (Wallet)</strong>.</li>
+                                                <li>Select your card(s) and set <strong>Run Immediately</strong> &rarr; <strong>New Blank Automation</strong>.</li>
+                                                <li>Add <strong>Dictionary</strong> with keys <code className="text-green">merchant</code>, <code className="text-green">amount</code>, <code className="text-green">card</code>, <code className="text-green">date</code> mapped to Apple Pay&apos;s magic variables.</li>
+                                                <li>Add <strong>Get Contents of URL</strong> &rarr; <strong>POST</strong> to <code className="text-green">{txApiUrl}</code> with header <code>Authorization: Bearer cc_live_...</code> and Body = JSON (your Dictionary).</li>
+                                            </ol>
+                                            <div className="flex items-center justify-between text-[11px] text-white/50 pt-1">
+                                                <span className="uppercase font-semibold">Apple Pay JSON Shape</span>
+                                                <button
+                                                    onClick={() => copyText(applePayPayload, 'Apple Pay JSON template copied!')}
+                                                    className="text-green hover:underline font-medium"
+                                                >
+                                                    Copy JSON
+                                                </button>
+                                            </div>
+                                            <pre className="bg-black/50 p-3 rounded-lg border border-white/10 font-mono text-[11px] overflow-x-auto text-white/80">
+                                                {applePayPayload}
+                                            </pre>
+                                        </div>
+
+                                        {/* Android Monzo / Starling Card */}
+                                        <div className="p-4 sm:p-5 rounded-xl bg-white/[.04] border border-white/10 space-y-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <h3 className="font-bold text-base text-white">Android · Monzo / Starling / Chase</h3>
+                                                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue/20 text-blue">
+                                                    MacroDroid / Tasker
+                                                </span>
+                                            </div>
+                                            <ol className="list-decimal ml-4 space-y-1.5 text-xs text-white/75 leading-relaxed">
+                                                <li>Install <strong>MacroDroid</strong> (free) or <strong>Tasker</strong> and grant Notification Access.</li>
+                                                <li>Add Trigger: <strong>Device Events &rarr; Notification &rarr; Notification Received</strong> &rarr; select <strong>Monzo</strong>, <strong>Starling Bank</strong>, <strong>Chase</strong>, or <strong>Revolut</strong>.</li>
+                                                <li>Add Action: <strong>Web Interactions &rarr; HTTP Request</strong> &rarr; <strong>POST</strong> <code className="text-green">{txApiUrl}</code>.</li>
+                                                <li>Add Headers: <code>Content-Type: application/json</code> and <code>Authorization: Bearer cc_live_...</code>.</li>
+                                                <li>Paste the body below — <strong>no regex needed</strong>; CashCat parses amounts, vendors &amp; refunds server-side!</li>
+                                            </ol>
+                                            <div className="flex items-center justify-between text-[11px] text-white/50 pt-1">
+                                                <span className="uppercase font-semibold">MacroDroid Body (click to copy)</span>
+                                                <button
+                                                    onClick={() => copyText(macroDroidPayload, 'MacroDroid payload copied!')}
+                                                    className="text-green hover:underline font-medium"
+                                                >
+                                                    Copy JSON
+                                                </button>
+                                            </div>
+                                            <pre className="bg-black/50 p-3 rounded-lg border border-white/10 font-mono text-[11px] overflow-x-auto text-white/80">
+                                                {macroDroidPayload}
+                                            </pre>
+                                            <p className="text-[11px] text-white/50">
+                                                Advanced: Prefer official server-to-server Monzo/Starling Developer Webhooks? See the 20-line Cloudflare Worker recipe in{' '}
+                                                <Link href="/docs/mcp#mobile-automations" className="text-green hover:underline">
+                                                    MCP &amp; Automation Docs &rarr;
+                                                </Link>.
+                                            </p>
                                         </div>
                                     </div>
                                 </div>
@@ -428,7 +560,7 @@ export default function ConnectAiPage() {
                         {/* Supported Tool Overview */}
                         <details className="p-5 bg-white/[.02] rounded-2xl border border-white/10">
                             <summary className="cursor-pointer font-semibold text-sm text-white/90 flex items-center justify-between">
-                                <span>See all 28 supported MCP tools (Full UI Parity)</span>
+                                <span>See all 33 supported MCP tools (Full UI Parity)</span>
                                 <span className="text-xs text-green">Expand</span>
                             </summary>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-white/10">

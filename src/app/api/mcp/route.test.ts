@@ -28,7 +28,7 @@ describe('MCP & OAuth 2.1 HTTP routes', () => {
         const body = await jsonRes.json();
         expect(body.transport).toBe('streamable-http');
         expect(body.oauth_protected_resource).toBe('https://cashcat.app/.well-known/oauth-protected-resource');
-        expect(body.tool_count).toBe(28);
+        expect(body.tool_count).toBe(33);
 
         const sseReq = new NextRequest('https://cashcat.app/api/mcp', {
             method: 'GET',

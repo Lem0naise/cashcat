@@ -17,13 +17,23 @@ const TOOL_CATEGORIES = [
         ],
     },
     {
-        title: 'Transactions & Receipts (Write)',
+        title: 'Transactions, Receipts & Splits (Write)',
         items: [
-            { name: 'cashcat_create_transaction', desc: 'Log a single transaction by category/account name or ID. Auto-normalizes sign, checks duplicates, supports dry_run & idempotency_key.' },
+            { name: 'cashcat_create_transaction', desc: 'Log a single or split receipt transaction (pass splits[] for multi-category receipts). Auto-normalizes sign, checks duplicates, supports dry_run & idempotency_key.' },
             { name: 'cashcat_bulk_create_transactions', desc: 'Batch import up to 200 transactions (statements/PDFs/screenshots) with built-in duplicate detection and dry_run preview.' },
             { name: 'cashcat_update_transaction', desc: 'Edit date, amount, vendor, description, category, account, or needs_review.' },
             { name: 'cashcat_delete_transaction', desc: 'Permanently delete a transaction (marked destructive for client confirmation).' },
             { name: 'cashcat_mark_reviewed', desc: 'Clear the needs_review flag on specific or all MCP-logged transactions.' },
+        ],
+    },
+    {
+        title: 'Recurring & Scheduled Transactions (Read & Write)',
+        items: [
+            { name: 'cashcat_list_recurring', desc: 'List all active, paused, or due scheduled/recurring rules (rent, salary, subscriptions).' },
+            { name: 'cashcat_create_recurring', desc: 'Schedule daily, weekly, biweekly, monthly, quarterly, yearly, or one-time future transactions.' },
+            { name: 'cashcat_update_recurring', desc: 'Edit, pause/resume, or skip the next occurrence (skip_next: true).' },
+            { name: 'cashcat_delete_recurring', desc: 'Remove a recurring schedule without deleting past posted transactions.' },
+            { name: 'cashcat_process_due_recurring', desc: 'Idempotently post all due scheduled transactions up to a given date.' },
         ],
     },
     {
@@ -139,7 +149,7 @@ export default function McpDocsPage() {
             </section>
 
             <section className="space-y-5">
-                <h2 className="text-2xl font-bold text-green">All 28 Tools (Full UI Parity)</h2>
+                <h2 className="text-2xl font-bold text-green">All 33 Tools (Full UI Parity)</h2>
                 <p className="text-white/75">
                     Every tool accepts human-readable names (<code>category_name</code>, <code>account_name</code>, <code>group_name</code>)
                     as well as UUIDs, and mutating tools support <code>dry_run: true</code> previews and MCP safety annotations.
@@ -184,6 +194,70 @@ export default function McpDocsPage() {
                         </ul>
                     </div>
                 </div>
+            </section>
+
+            <section id="mobile-automations" className="space-y-4">
+                <h2 className="text-2xl font-bold text-green">Option 3: Real-Time Mobile Auto-Log (Apple Pay &amp; Android)</h2>
+                <p className="text-white/75 leading-relaxed">
+                    <code>POST /api/v1/transactions</code> accepts Apple Pay Shortcut fields (<code>merchant</code>, <code>amount</code>, <code>card</code>, <code>date</code>)
+                    and raw Android bank push notifications (<code>notification_text</code>, <code>notification_title</code>) — automatically stripping currency symbols,
+                    matching categories &amp; accounts, and flagging entries for quick review.
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2 text-sm">
+                        <h3 className="font-bold text-white">iOS Apple Pay (60s Shortcut)</h3>
+                        <ol className="list-decimal ml-4 space-y-1 text-xs text-white/75">
+                            <li>Shortcuts &rarr; Automation &rarr; <strong>+</strong> &rarr; <strong>Transaction (Wallet)</strong> &rarr; <strong>Run Immediately</strong>.</li>
+                            <li>Build a Dictionary with <code>merchant</code>, <code>amount</code>, <code>card</code>, <code>date</code>.</li>
+                            <li>POST JSON to <code>https://cashcat.app/api/v1/transactions</code> with header <code>Authorization: Bearer cc_live_...</code>.</li>
+                        </ol>
+                    </div>
+                    <div className="p-4 rounded-xl bg-white/[.03] border border-white/10 space-y-2 text-sm">
+                        <h3 className="font-bold text-white">Android (Monzo / Starling / Chase via MacroDroid)</h3>
+                        <ol className="list-decimal ml-4 space-y-1 text-xs text-white/75">
+                            <li>Trigger: <strong>Notification Received</strong> from Monzo / Starling / Chase / Revolut.</li>
+                            <li>Action: <strong>HTTP POST</strong> <code>https://cashcat.app/api/v1/transactions</code> with your Bearer API key.</li>
+                            <li>Body: <code>{`{"notification_text": "{notification_text}", "notification_title": "{notification_title}", "account_name": "Monzo"}`}</code>.</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <details className="p-4 rounded-xl bg-white/[.03] border border-white/10">
+                    <summary className="cursor-pointer font-semibold text-sm text-white">
+                        Advanced: Direct Monzo / Starling Bank Webhook Relay (Cloudflare Worker)
+                    </summary>
+                    <pre className="mt-3 bg-black/50 p-3.5 rounded-lg border border-white/10 overflow-x-auto text-xs text-white/80 font-mono">
+{`// Deploy free on Cloudflare Workers, register URL in Monzo or Starling Developer Portal
+export default {
+  async fetch(request, env) {
+    if (request.method !== 'POST') return new Response('OK');
+    const event = await request.json();
+    // Monzo (event.type === 'transaction.created') or Starling (event.content)
+    const isMonzo = Boolean(event?.data?.amount !== undefined);
+    const minorAmount = isMonzo ? Math.abs(event.data.amount) : Math.abs(event?.content?.amount?.minorUnits ?? 0);
+    if (!minorAmount) return new Response('Ignored');
+    const vendor = isMonzo
+      ? (event.data.merchant?.name || event.data.description || 'Monzo')
+      : (event.content?.counterPartyName || event.content?.reference || 'Starling');
+    const isIncome = isMonzo ? event.data.amount > 0 : event?.content?.direction === 'IN';
+    await fetch('https://cashcat.app/api/v1/transactions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.CASHCAT_API_KEY },
+      body: JSON.stringify({
+        amount: minorAmount / 100,
+        vendor,
+        type: isIncome ? 'income' : 'payment',
+        account_name: isMonzo ? 'Monzo' : 'Starling',
+        source: 'shortcut',
+        idempotency_key: event?.data?.id || event?.webhookEventUid || undefined,
+      }),
+    });
+    return new Response('Logged');
+  }
+};`}
+                    </pre>
+                </details>
             </section>
 
             <section className="p-5 rounded-xl bg-green/10 border border-green/25 space-y-2">

@@ -1,11 +1,15 @@
 import { getAdminClient, hasScope, verifyApiKey } from '@/lib/auth-api';
-import { createHash } from 'crypto';
+import {
+    createTransaction,
+    normalizeFlexibleDate,
+    parseBankNotification,
+    parseFlexibleAmount,
+    ServiceError,
+} from '@/lib/cashcat-service';
 import { NextRequest } from 'next/server';
-import { z } from 'zod';
 import {
     apiData,
     apiError,
-    DATE_REGEX,
     listMeta,
     MONTH_REGEX,
     parseBooleanParam,
@@ -25,6 +29,10 @@ const TRANSACTION_FIELDS = [
     'created_at',
     'date',
     'description',
+    'needs_review',
+    'recurring_id',
+    'source',
+    'split_group_id',
     'type',
     'user_id',
     'vendor',
@@ -42,18 +50,6 @@ function getMonthDateRange(month: string) {
     monthDate.setUTCDate(0);
     const endDate = monthDate.toISOString().slice(0, 10);
     return { startDate, endDate };
-}
-
-function idempotencyUuid(userId: string, endpoint: string, key: string): string {
-    const hash = createHash('sha256')
-        .update(`${userId}:${endpoint}:${key}`)
-        .digest('hex');
-    const hex = hash.slice(0, 32).split('');
-    hex[12] = '4';
-    const variantNibble = parseInt(hex[16], 16);
-    hex[16] = ((variantNibble & 0x3) | 0x8).toString(16);
-    const normalized = hex.join('');
-    return `${normalized.slice(0, 8)}-${normalized.slice(8, 12)}-${normalized.slice(12, 16)}-${normalized.slice(16, 20)}-${normalized.slice(20, 32)}`;
 }
 
 function parseInclude(includeRaw: string | null): { value?: string[]; error?: string } {
@@ -80,27 +76,6 @@ function buildSelectClause(baseFields: string[], includes: string[]) {
     }
     return fields.join(',');
 }
-
-const createTransactionSchema = z
-    .object({
-        amount: z.number().finite(),
-        date: z.string().regex(DATE_REGEX, 'Date must be in YYYY-MM-DD format'),
-        description: z.string().trim().min(1).optional().nullable(),
-        vendor: z.string().trim().min(1).optional().nullable(),
-        vendor_id: z.string().uuid().optional().nullable(),
-        category_id: z.string().uuid().optional().nullable(),
-        account_id: z.string().uuid().optional(),
-        type: z.enum(TRANSACTION_TYPES).optional().default('payment'),
-    })
-    .superRefine((value, ctx) => {
-        if (value.type === 'payment' && !value.category_id) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ['category_id'],
-                message: 'category_id is required when type=payment',
-            });
-        }
-    });
 
 export async function GET(request: NextRequest) {
     const auth = await verifyApiKey(request);
@@ -257,136 +232,106 @@ export async function POST(request: NextRequest) {
     if (!dryRunParsed.ok) return dryRunParsed.response;
     const dryRun = dryRunParsed.value;
 
-    let payload: unknown;
+    let body: Record<string, any>;
     try {
-        payload = await request.json();
+        const parsed = await request.json();
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return apiError(400, 'invalid_body', 'JSON body must be an object.');
+        }
+        body = parsed as Record<string, any>;
     } catch {
         return apiError(400, 'invalid_body', 'Invalid JSON body.');
     }
 
-    const parsed = createTransactionSchema.safeParse(payload);
-    if (!parsed.success) {
-        return apiError(400, 'validation_failed', 'Transaction payload is invalid.', parsed.error.flatten());
-    }
-
-    const transaction = parsed.data;
-    const supabase = getAdminClient();
-
-    let accountId = transaction.account_id || null;
-    if (!accountId) {
-        const { data: defaultAccount, error: defaultAccountError } = await supabase
-            .from('accounts')
-            .select('id')
-            .eq('user_id', auth.userId)
-            .eq('is_default', true)
-            .single();
-
-        if (defaultAccountError || !defaultAccount) {
-            const { data: fallbackAccount } = await supabase
-                .from('accounts')
-                .select('id')
-                .eq('user_id', auth.userId)
-                .limit(1)
-                .single();
-            accountId = fallbackAccount?.id || null;
-        } else {
-            accountId = defaultAccount.id;
-        }
-    }
-
-    if (!accountId) {
-        return apiError(400, 'validation_failed', 'account_id is required and no default account was found.');
-    }
-
-    const { data: accountExists, error: accountError } = await supabase
-        .from('accounts')
-        .select('id')
-        .eq('id', accountId)
-        .eq('user_id', auth.userId)
-        .single();
-    if (accountError || !accountExists) {
-        return apiError(400, 'validation_failed', 'account_id does not belong to this user.');
-    }
-
-    if (transaction.category_id) {
-        const { data: categoryExists, error: categoryError } = await supabase
-            .from('categories')
-            .select('id')
-            .eq('id', transaction.category_id)
-            .eq('user_id', auth.userId)
-            .single();
-        if (categoryError || !categoryExists) {
-            return apiError(400, 'validation_failed', 'category_id does not belong to this user.');
-        }
-    }
-
-    if (transaction.vendor_id) {
-        const { data: vendorExists, error: vendorError } = await supabase
-            .from('vendors')
-            .select('id')
-            .eq('id', transaction.vendor_id)
-            .eq('user_id', auth.userId)
-            .single();
-        if (vendorError || !vendorExists) {
-            return apiError(400, 'validation_failed', 'vendor_id does not belong to this user.');
-        }
-    }
-
-    const idempotencyKey = request.headers.get('idempotency-key');
-    if (idempotencyKey && idempotencyKey.length > 200) {
+    const idempotencyKey = request.headers.get('idempotency-key') || body.idempotency_key;
+    if (typeof idempotencyKey === 'string' && idempotencyKey.length > 200) {
         return apiError(400, 'invalid_parameter', 'Idempotency-Key must be 200 characters or fewer.');
     }
 
-    const insertId = idempotencyKey
-        ? idempotencyUuid(auth.userId, 'transactions:post', idempotencyKey)
-        : undefined;
+    // Mobile automation support:
+    // 1. Android MacroDroid / Tasker bank notification text (Monzo, Starling, Chase, Revolut, etc.)
+    let parsedAmount = parseFlexibleAmount(body.amount);
+    let vendor: string | null =
+        typeof body.vendor === 'string' && body.vendor.trim()
+            ? body.vendor.trim()
+            : typeof body.merchant === 'string' && body.merchant.trim()
+                ? body.merchant.trim()
+                : null;
+    let description: string | null = typeof body.description === 'string' ? body.description.trim() : null;
+    let txType: 'income' | 'payment' | 'starting' | undefined = body.type;
+    let isShortcutAutomation = Boolean(body.merchant || body.card || body.notification_text || body.source === 'shortcut');
 
-    if (insertId) {
-        const { data: existing } = await supabase
-            .from('transactions')
-            .select('*')
-            .eq('id', insertId)
-            .eq('user_id', auth.userId)
-            .single();
-        if (existing) {
-            return apiData(existing, { idempotent_replay: true });
+    if (typeof body.notification_text === 'string' && body.notification_text.trim()) {
+        const parsedNotif = parseBankNotification(body.notification_text, body.notification_title);
+        if (!parsedNotif) {
+            return apiError(
+                422,
+                'notification_unparsed',
+                'Could not extract a transaction amount from notification_text. Non-transaction alerts can be ignored.'
+            );
         }
+        parsedAmount = parsedAmount ?? parsedNotif.amount;
+        vendor = vendor || parsedNotif.vendor;
+        description = description || parsedNotif.description;
+        txType = txType || parsedNotif.type;
+        isShortcutAutomation = true;
     }
 
-    const vendor = (transaction.vendor || transaction.description || 'API Transaction').trim();
-    const insertPayload: Record<string, unknown> = {
-        ...(insertId ? { id: insertId } : {}),
-        user_id: auth.userId,
-        account_id: accountId,
-        amount: transaction.amount,
-        date: transaction.date,
-        description: transaction.description || null,
-        vendor,
-        vendor_id: transaction.vendor_id || null,
-        type: transaction.type,
-        category_id: transaction.type === 'payment' ? transaction.category_id : transaction.category_id || null,
-        created_at: new Date().toISOString(),
-    };
-
-    if (dryRun) {
-        return apiData(
-            {
-                valid: true,
-                transaction: insertPayload,
-            },
-            { dry_run: true }
+    // 2. Apple Pay Shortcut aliases: `card` -> soft-matched account_name (falls back to default if card name not in CashCat)
+    let accountName: string | null =
+        typeof body.account_name === 'string' && body.account_name.trim() ? body.account_name.trim() : null;
+    if (!accountName && !body.account_id && typeof body.card === 'string' && body.card.trim()) {
+        const supabase = getAdminClient();
+        const { data: accounts } = await supabase
+            .from('accounts')
+            .select('name')
+            .eq('user_id', auth.userId);
+        const cardNeedle = body.card.trim().toLowerCase();
+        const matched = (accounts || []).find(
+            (a: any) =>
+                a.name.toLowerCase() === cardNeedle ||
+                a.name.toLowerCase().includes(cardNeedle) ||
+                cardNeedle.includes(a.name.toLowerCase())
         );
+        if (matched) accountName = matched.name;
     }
 
-    const { data, error } = await supabase
-        .from('transactions')
-        .insert(insertPayload)
-        .select('*')
-        .single();
+    try {
+        const date = normalizeFlexibleDate(body.date);
+        const result = await createTransaction(auth.userId, {
+            amount: parsedAmount ?? undefined,
+            date,
+            vendor,
+            description,
+            type: txType || 'payment',
+            category_id: body.category_id,
+            category_name: body.category_name,
+            account_id: body.account_id,
+            account_name: accountName,
+            vendor_id: body.vendor_id,
+            splits: Array.isArray(body.splits) ? body.splits : undefined,
+            source: isShortcutAutomation ? 'shortcut' : (body.source || 'api'),
+            needs_review: body.needs_review ?? (isShortcutAutomation ? true : undefined),
+            idempotency_key: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
+            skip_if_duplicate: Boolean(body.skip_if_duplicate),
+            allow_uncategorized: body.allow_uncategorized ?? true,
+            dry_run: body.dry_run ?? dryRun,
+        });
 
-    if (error) {
-        return apiError(400, 'insert_failed', 'Failed to create transaction.', error.message);
+        const primaryPayload = (result as any).transaction ?? result;
+        return apiData(primaryPayload, {
+            created: (result as any).created ?? false,
+            dry_run: (result as any).dry_run ?? false,
+            idempotent_replay: (result as any).idempotent_replay ?? false,
+            is_split: (result as any).is_split ?? false,
+            resolved_account: (result as any).resolved_account ?? null,
+            resolved_category: (result as any).resolved_category ?? null,
+            duplicate_warning: (result as any).duplicate_warning ?? null,
+        });
+    } catch (err) {
+        if (err instanceof ServiceError) {
+            return apiError(err.status, err.code, err.message, err.details);
+        }
+        return apiError(400, 'insert_failed', err instanceof Error ? err.message : 'Failed to create transaction.');
     }
-
-    return apiData(data, { created: true });
 }

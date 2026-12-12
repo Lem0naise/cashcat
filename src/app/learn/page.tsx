@@ -83,10 +83,9 @@ export default function LearnMore() {
                             <div className="flex gap-3">
                                 <div className="w-6 h-6 bg-green rounded-full flex items-center justify-center text-black font-bold text-sm flex-shrink-0 mt-0.5">4</div>
                                 <div>
-                                    <h4 className="font-medium text-xl mb-1">Spend Within Your Categories</h4>
-                                    <p className="text-white/70">When you buy something, log it as a <span className="text-green">Transaction</span> and watch your available money in that category adjust instantly. No overspending surprises!</p>
-                                    <p className="text-xs text-white/60 mt-4">The CashCat mentality encourages manually logging transactions. This way, spending is a conscious decision. In the future, you will be able to import transactions automatically from your bank.</p>
-                            
+                                    <h4 className="font-medium text-xl mb-1">Spend Within Your Categories — Or Let Your AI Log It</h4>
+                                    <p className="text-white/70">Log spending manually, schedule recurring bills, trigger automatic logging from <span className="text-green">Apple Pay / Android bank notifications</span>, or snap a receipt photo in <span className="text-green">Claude or ChatGPT via MCP</span> — and watch your available budget update instantly.</p>
+                                    <p className="text-xs text-white/60 mt-3">CashCat is MCP-first and never paywalls your data: connect your own AI agent for free via OAuth 2.1, or import/export CSV &amp; JSON anytime.</p>
                                 </div>
                             </div>
                             

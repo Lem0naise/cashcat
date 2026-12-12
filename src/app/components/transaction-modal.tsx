@@ -38,6 +38,14 @@ type TransactionModalProps = {
         account_id: string;
         category_id?: string | null;
     }) => void;
+    onSubmitSplit?: (payload: {
+        date: string;
+        vendor: string;
+        type: string;
+        account_id: string;
+        description?: string;
+        splits: Array<{ category_id: string; amount: number; description?: string }>;
+    }) => void;
     onDelete: () => void;
     // Transfer props
     onSubmitTransfer?: (transfer: {
@@ -57,7 +65,7 @@ type TransactionModalProps = {
     onDeleteTransfer?: () => void;
 };
 
-export default function TransactionModal({ transaction, transfer, isOpen, onClose, onSubmit, onDelete, onSubmitTransfer, onUpdateTransfer, onDeleteTransfer }: TransactionModalProps) {
+export default function TransactionModal({ transaction, transfer, isOpen, onClose, onSubmit, onSubmitSplit, onDelete, onSubmitTransfer, onUpdateTransfer, onDeleteTransfer }: TransactionModalProps) {
     // TanStack Query hooks for cached data
     const { data: cachedAccounts = [], isLoading: isAccountsLoading } = useAccounts();
     const { data: cachedCategories = [], isLoading: isCategoriesLoading } = useCategories();
@@ -81,6 +89,13 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
     // Transfer-specific states
     const [fromAccountId, setFromAccountId] = useState('');
     const [toAccountId, setToAccountId] = useState('');
+
+    // Split transaction state (available when adding a new payment)
+    const [isSplit, setIsSplit] = useState(false);
+    const [splitRows, setSplitRows] = useState<Array<{ category_id: string; amount: string; description: string }>>([
+        { category_id: '', amount: '', description: '' },
+        { category_id: '', amount: '', description: '' },
+    ]);
 
     const [categoryRemaining, setCategoryRemaining] = useState<number | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
@@ -118,6 +133,11 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
         setVendor('');
         setCategoryId('');
         setAccountId('');
+        setIsSplit(false);
+        setSplitRows([
+            { category_id: '', amount: '', description: '' },
+            { category_id: '', amount: '', description: '' },
+        ]);
         setFromAccountId('');
         setToAccountId('');
         setType('payment');
@@ -435,6 +455,35 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                     transfer_data: transferData
                 });
             }
+        } else if (isSplit && !transaction && type === 'payment' && onSubmitSplit) {
+            if (!accountId) return;
+            const cleanedSplits = splitRows
+                .map((row) => ({
+                    category_id: row.category_id,
+                    amount: parseFloat(row.amount),
+                    description: row.description.trim() || undefined,
+                }))
+                .filter((row) => row.category_id && !isNaN(row.amount) && row.amount > 0);
+
+            if (cleanedSplits.length < 2) {
+                alert('Enter at least 2 split categories with positive amounts.');
+                return;
+            }
+            const splitSum = Math.round(cleanedSplits.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+            if (!isNaN(parsedAmount) && parsedAmount > 0 && Math.abs(splitSum - parsedAmount) > 0.01) {
+                alert(`Split rows total ${splitSum.toFixed(2)}, which doesn't match ${parsedAmount.toFixed(2)}.`);
+                return;
+            }
+
+            onSubmitSplit({
+                date,
+                vendor,
+                type: 'payment',
+                account_id: accountId,
+                description: description || undefined,
+                splits: cleanedSplits,
+            });
+            posthog.capture('split_transaction_created', { legs: cleanedSplits.length, total: splitSum });
         } else {
             // Transaction validation and submission
             if (type === 'payment' && !categoryId) return; // Prevent submission if no category selected for payments
@@ -469,8 +518,18 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
         setDate(new Date().toISOString().split('T')[0]);
         setCategoryId('');
         setAccountId('');
+        setIsSplit(false);
+        setSplitRows([
+            { category_id: '', amount: '', description: '' },
+            { category_id: '', amount: '', description: '' },
+        ]);
         setFromAccountId('');
         setToAccountId('');
+        setIsSplit(false);
+        setSplitRows([
+            { category_id: '', amount: '', description: '' },
+            { category_id: '', amount: '', description: '' },
+        ]);
         handleClose();
     };
 
@@ -672,37 +731,151 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
 
                                 {type === 'payment' && (
                                     <div>
-                                        <div className="flex justify-between items-center mb-0.5">
-                                            <label className={`block text-sm ${categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : 'text-white/50'}`}>Category</label>
-                                            {isCategoryAutoSuggested && (
-                                                <span className="flex items-center gap-1 text-xs text-white/30 select-none">
-                                                    <svg width="10" height="10" viewBox="0 0 16 16" fill="none" className="flex-shrink-0">
-                                                        <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                                                    </svg>
-                                                    Auto-suggested
-                                                </span>
-                                            )}
+                                        <div className="flex justify-between items-center mb-1">
+                                            <label className={`block text-sm ${categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : 'text-white/50'}`}>
+                                                {isSplit ? 'Split Categories' : 'Category'}
+                                            </label>
+                                            <div className="flex items-center gap-2">
+                                                {!isSplit && isCategoryAutoSuggested && (
+                                                    <span className="flex items-center gap-1 text-xs text-white/30 select-none">
+                                                        <svg width="10" height="10" viewBox="0 0 16 16" fill="none" className="flex-shrink-0">
+                                                            <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                                                        </svg>
+                                                        Auto-suggested
+                                                    </span>
+                                                )}
+                                                {!transaction && onSubmitSplit && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            const next = !isSplit;
+                                                            setIsSplit(next);
+                                                            if (next && categoryId && !splitRows[0].category_id) {
+                                                                setSplitRows([
+                                                                    { category_id: categoryId, amount: amount || '', description: '' },
+                                                                    { category_id: '', amount: '', description: '' },
+                                                                ]);
+                                                            }
+                                                        }}
+                                                        className={`text-xs px-2 py-0.5 rounded-md border transition-colors ${
+                                                            isSplit
+                                                                ? 'bg-green/20 border-green/40 text-green font-semibold'
+                                                                : 'bg-white/5 border-white/10 text-white/60 hover:text-white'
+                                                        }`}
+                                                    >
+                                                        {isSplit ? 'Single Category' : 'Split Receipt'}
+                                                    </button>
+                                                )}
+                                            </div>
                                         </div>
-                                        <GroupedDropdown
-                                            required={type === 'payment'}
-                                            value={categoryId}
-                                            onChange={(val) => {
-                                                setCategoryId(val);
-                                                setIsCategoryAutoSuggested(false);
-                                            }}
-                                            options={categories.map((category) => {
-                                                const group = groups.find(g => g.id === category.group);
-                                                return {
-                                                    value: category.id,
-                                                    label: category.name,
-                                                    group: group?.name || 'Other'
-                                                };
-                                            })}
-                                            placeholder={loadingCategories ? 'Loading categories...' : (categories.length === 0 ? 'You have no categories, go to onboarding' : 'Select a category')}
-                                            disabled={loadingCategories || categories.length === 0}
-                                            loading={loadingCategories}
-                                            className={categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : ''}
-                                        />
+                                        {!isSplit ? (
+                                            <GroupedDropdown
+                                                required={type === 'payment' && !isSplit}
+                                                value={categoryId}
+                                                onChange={(val) => {
+                                                    setCategoryId(val);
+                                                    setIsCategoryAutoSuggested(false);
+                                                }}
+                                                options={categories.map((category) => {
+                                                    const group = groups.find(g => g.id === category.group);
+                                                    return {
+                                                        value: category.id,
+                                                        label: category.name,
+                                                        group: group?.name || 'Other'
+                                                    };
+                                                })}
+                                                placeholder={loadingCategories ? 'Loading categories...' : (categories.length === 0 ? 'You have no categories, go to onboarding' : 'Select a category')}
+                                                disabled={loadingCategories || categories.length === 0}
+                                                loading={loadingCategories}
+                                                className={categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : ''}
+                                            />
+                                        ) : (
+                                            <div className="space-y-2 p-3 rounded-xl bg-white/[.03] border border-white/10">
+                                                {splitRows.map((row, idx) => (
+                                                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                                                        <div className="col-span-6">
+                                                            <GroupedDropdown
+                                                                required
+                                                                value={row.category_id}
+                                                                onChange={(val) => {
+                                                                    setSplitRows((prev) =>
+                                                                        prev.map((r, i) => (i === idx ? { ...r, category_id: val } : r))
+                                                                    );
+                                                                }}
+                                                                options={categories.map((category) => ({
+                                                                    value: category.id,
+                                                                    label: category.name,
+                                                                    group: groups.find(g => g.id === category.group)?.name || 'Other',
+                                                                }))}
+                                                                placeholder="Category"
+                                                            />
+                                                        </div>
+                                                        <div className="col-span-4">
+                                                            <input
+                                                                type="number"
+                                                                step="0.01"
+                                                                min="0.01"
+                                                                required
+                                                                value={row.amount}
+                                                                onChange={(e) => {
+                                                                    setSplitRows((prev) =>
+                                                                        prev.map((r, i) => (i === idx ? { ...r, amount: e.target.value } : r))
+                                                                    );
+                                                                }}
+                                                                placeholder="0.00"
+                                                                className="w-full p-2.5 rounded-lg bg-white/[.05] border border-white/15 text-sm tabular-nums focus:border-green focus:outline-none"
+                                                            />
+                                                        </div>
+                                                        <div className="col-span-2 flex justify-end">
+                                                            {splitRows.length > 2 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setSplitRows((prev) => prev.filter((_, i) => i !== idx))}
+                                                                    className="p-2 text-red-400 hover:bg-red-500/15 rounded-lg text-xs"
+                                                                    title="Remove split row"
+                                                                >
+                                                                    ✕
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                {(() => {
+                                                    const totalVal = parseFloat(amount) || 0;
+                                                    const allocated = splitRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                                                    const diff = Math.round((totalVal - allocated) * 100) / 100;
+                                                    return (
+                                                        <div className="flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setSplitRows((prev) => [
+                                                                        ...prev,
+                                                                        {
+                                                                            category_id: '',
+                                                                            amount: diff > 0 ? diff.toFixed(2) : '',
+                                                                            description: '',
+                                                                        },
+                                                                    ])
+                                                                }
+                                                                className="text-green hover:underline font-semibold"
+                                                            >
+                                                                + Add Split Row
+                                                            </button>
+                                                            <span className={Math.abs(diff) < 0.01 && allocated > 0 ? 'text-green font-semibold' : 'text-amber-300'}>
+                                                                {totalVal > 0
+                                                                    ? Math.abs(diff) < 0.01
+                                                                        ? 'Balanced ✓'
+                                                                        : diff > 0
+                                                                            ? `${diff.toFixed(2)} left to assign`
+                                                                            : `${Math.abs(diff).toFixed(2)} over total`
+                                                                    : `Total: ${allocated.toFixed(2)}`}
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })()}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
 

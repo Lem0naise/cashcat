@@ -328,6 +328,75 @@ export type Database = {
         }
         Relationships: []
       }
+      recurring_transactions: {
+        Row: {
+          account_id: string | null
+          amount: number
+          auto_post: boolean
+          category_id: string | null
+          created_at: string
+          description: string | null
+          end_date: string | null
+          frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'once'
+          id: string
+          is_active: boolean
+          last_posted_date: string | null
+          next_date: string
+          type: 'payment' | 'income'
+          user_id: string
+          vendor: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount: number
+          auto_post?: boolean
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'once'
+          id?: string
+          is_active?: boolean
+          last_posted_date?: string | null
+          next_date: string
+          type?: 'payment' | 'income'
+          user_id: string
+          vendor: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number
+          auto_post?: boolean
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          end_date?: string | null
+          frequency?: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'quarterly' | 'yearly' | 'once'
+          id?: string
+          is_active?: boolean
+          last_posted_date?: string | null
+          next_date?: string
+          type?: 'payment' | 'income'
+          user_id?: string
+          vendor?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recurring_transactions_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recurring_transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       settings: {
         Row: {
           currency: string | null
@@ -365,7 +434,9 @@ export type Database = {
           description: string | null
           id: string
           needs_review?: boolean
-          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
+          recurring_id?: string | null
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | 'recurring' | 'shortcut' | string
+          split_group_id?: string | null
           type: string
           user_id: string
           vendor: string
@@ -380,7 +451,9 @@ export type Database = {
           description?: string | null
           id?: string
           needs_review?: boolean
-          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
+          recurring_id?: string | null
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | 'recurring' | 'shortcut' | string
+          split_group_id?: string | null
           type?: string
           user_id?: string
           vendor: string
@@ -395,7 +468,9 @@ export type Database = {
           description?: string | null
           id?: string
           needs_review?: boolean
-          source?: 'manual' | 'csv' | 'api' | 'mcp' | string
+          recurring_id?: string | null
+          source?: 'manual' | 'csv' | 'api' | 'mcp' | 'recurring' | 'shortcut' | string
+          split_group_id?: string | null
           type?: string
           user_id?: string
           vendor?: string
@@ -672,6 +747,8 @@ export const Constants = {
   },
 } as const
 
+export type RecurringTransaction = Database['public']['Tables']['recurring_transactions']['Row'];
+export type RecurringFrequency = RecurringTransaction['frequency'];
 export type BankReconciliation = Database['public']['Tables']['bank_reconciliations']['Row'];
 export type Transfer = Database['public']['Tables']['transfers']['Row'];
 export type TransferWithAccounts = Transfer & {
