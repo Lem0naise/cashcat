@@ -30,7 +30,7 @@ export default function Terms() {
                         <li>We only collect your email and any budget data you enter - we don't track you</li>
                         <li>Your data stays private - we never sell or share it</li>
                         <li>You can delete your account and all data anytime</li>
-                        <li>Contact us at legal@indigonolan.com for any questions</li>
+                        <li>Contact us at cashcat@indigo.spot for any questions</li>
                     </ul>
                     <p className="text-xs text-white/60 mt-3 italic">
                         This summary is for convenience only. Please read the full terms of service and privacy policy below.
@@ -104,7 +104,7 @@ export default function Terms() {
 
                     <section>
                         <h2 className="text-xl font-semibold mb-3 text-green">11. Governing Law</h2>
-                        <p>These Terms of Service are governed by and construed in accordance with the laws of England and Wales. Any disputes arising from or relating to these terms or your use of CashCat shall be subject to the exclusive jurisdiction of the courts of England and Wales. For users located outside the UK, you agree that any disputes will be resolved in accordance with English law, though local consumer protection laws may also apply where you reside. We shall both make reasonable efforts to resolve disputes amicably before any formal legal proceedings are required. Before initiating any formal dispute resolution, you agree to first contact us at legal@indigonolan.com to attempt to resolve the dispute amicably.</p>
+                        <p>These Terms of Service are governed by and construed in accordance with the laws of England and Wales. Any disputes arising from or relating to these terms or your use of CashCat shall be subject to the exclusive jurisdiction of the courts of England and Wales. For users located outside the UK, you agree that any disputes will be resolved in accordance with English law, though local consumer protection laws may also apply where you reside. We shall both make reasonable efforts to resolve disputes amicably before any formal legal proceedings are required. Before initiating any formal dispute resolution, you agree to first contact us at cashcat@indigo.spot to attempt to resolve the dispute amicably.</p>
                     </section>
                 </div>
 
@@ -114,7 +114,7 @@ export default function Terms() {
 
                     <section>
                         <h2 className="text-xl font-semibold mb-3 text-green">Data Controller Information</h2>
-                        <p>For the purposes of UK GDPR and data protection law, the data controller for your personal information is CashCat, on behalf of Indigo Nolan, contactable at legal@indigonolan.com. As the data controller, we are responsible for deciding how and why your personal data is processed.</p>
+                        <p>For the purposes of UK GDPR and data protection law, the data controller for your personal information is CashCat, on behalf of Indigo Nolan, contactable at cashcat@indigo.spot. As the data controller, we are responsible for deciding how and why your personal data is processed.</p>
                     </section>
 
                     <section>
@@ -146,19 +146,19 @@ export default function Terms() {
 
                     <section>
                         <h2 className="text-xl font-semibold mb-3 text-green">6. Contact Information</h2>
-                        <p>For questions about this Privacy Policy, your data, or to request data deletion or export, please contact us through the app's support feature, or via legal@indigonolan.com. We are committed to responding to privacy-related inquiries promptly and transparently.</p>
+                        <p>For questions about this Privacy Policy, your data, or to request data deletion or export, please contact us through the app's support feature, or via cashcat@indigo.spot. We are committed to responding to privacy-related inquiries promptly and transparently.</p>
                     </section>
 
                     <section>
                         <h2 className="text-xl font-semibold mb-3 text-green">7. Your Rights Under GDPR</h2>
                         <p>Under GDPR and UK GDPR, you have the right to: access your personal data, rectify inaccurate data, erase your data ("right to be forgotten"), restrict processing, data portability, and object to processing. You also have the right to withdraw consent at any time and lodge a complaint with the Information Commissioner's Office (ICO, ico.org.uk) or your local data protection authority if you believe your data protection rights have been breached.</p>
-                        <p>To exercise any of these rights, please contact us at legal@indigonolan.com. We will respond to your request and provide the requested information free of charge, unless the request is manifestly unfounded or excessive.</p>
+                        <p>To exercise any of these rights, please contact us at cashcat@indigo.spot. We will respond to your request and provide the requested information free of charge, unless the request is manifestly unfounded or excessive.</p>
                     </section>
 
                     <section>
                         <h2 className="text-xl font-semibold mb-3 text-green">8. California Consumer Privacy Act (CCPA) and Other Local Privacy Laws Compliance</h2>
                         <p>California residents have additional rights under the California Consumer Privacy Act (CCPA). We do not sell personal information and have not sold personal information in the preceding 12 months. California residents have the right to: (1) know what personal information is collected about them, (2) know whether their personal information is sold or disclosed and to whom, (3) say no to the selling of personal information, (4) access their personal information, and (5) equal service and price, even if they exercise their privacy rights.</p>
-                        <p>To exercise these rights, California residents may contact us at legal@indigonolan.com. We will verify your identity before processing your request and respond within 45 days. Other local consumer protection laws may also apply depending on your jurisdiction, and we are committed to complying with all applicable privacy and consumer protection regulations.</p>
+                        <p>To exercise these rights, California residents may contact us at cashcat@indigo.spot. We will verify your identity before processing your request and respond within 45 days. Other local consumer protection laws may also apply depending on your jurisdiction, and we are committed to complying with all applicable privacy and consumer protection regulations.</p>
                     </section>
                 </div>
 

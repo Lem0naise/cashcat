@@ -202,9 +202,7 @@ export default function Troubleshooting() {
                         </ol>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-2">
-                        <a href="mailto:cashcat@indigonolan.com" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">cashcat@indigonolan.com</a>
-                        <span className="text-white/30 hidden sm:inline">or</span>
-                        <a href="mailto:support@lemonaise.dev" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">support@lemonaise.dev</a>
+                        <a href="mailto:cashcat@indigo.spot" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">cashcat@indigo.spot</a>
                     </div>
                 </div>
             </div>
@@ -232,10 +230,10 @@ export default function Troubleshooting() {
                                 Ask in our Discord
                             </Link>
                             <Link
-                                href="mailto:lemonaise.dev@gmail.com"
+                                href="mailto:cashcat@indigo.spot"
                                 className="block mt-4 text-sm text-green hover:text-green-dark underline"
                             >
-                                Or email support here
+                                Or email support at cashcat@indigo.spot
                             </Link>
 
                             <p className="text-white/60 text-xs">

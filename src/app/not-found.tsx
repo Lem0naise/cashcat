@@ -32,7 +32,7 @@ export default function Custom404() {
 
         <div className="mt-8 text-center">
           <p className="text-white/50 text-sm">
-            Need help? <a href="mailto:lemonaise.dev@gmail.com" className="text-green hover:underline">Contact support at lemonaise.dev@gmail.com</a>
+            Need help? <a href="mailto:cashcat@indigo.spot" className="text-green hover:underline">Contact support at cashcat@indigo.spot</a>
           </p>
           <div className="sm:mt-4 mt-8">
             <Link

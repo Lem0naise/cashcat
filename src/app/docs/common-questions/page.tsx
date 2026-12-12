@@ -135,9 +135,7 @@ export default function CommonQuestions() {
                         Email us with the address you used during checkout and we'll attach it to your account straight away:
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2">
-                        <a href="mailto:cashcat@indigonolan.com" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">cashcat@indigonolan.com</a>
-                        <span className="text-white/30 hidden sm:inline">or</span>
-                        <a href="mailto:support@lemonaise.dev" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">support@lemonaise.dev</a>
+                        <a href="mailto:cashcat@indigo.spot" className="text-yellow-400 hover:text-yellow-300 underline text-sm font-medium">cashcat@indigo.spot</a>
                     </div>
                 </div>
             </div>

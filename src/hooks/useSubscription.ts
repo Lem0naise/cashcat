@@ -7,7 +7,8 @@ const ACTIVE_STATUSES: SubscriptionStatus[] = ['active', 'on_trial'];
 const FOREVER_PRO_EMAILS = new Set([
     'indigogonolan@gmail.com',
     'wilcoxjedu@gmail.com',
-    'cashcat@indigonolan.com'
+    'cashcat@indigonolan.com',
+    'cashcat@indigo.spot',
 ]);
 
 /**

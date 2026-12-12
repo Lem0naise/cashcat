@@ -213,7 +213,7 @@ export default function LoginClient() {
         </div>
 
         <p className="text-xs font-400 text-white/70 text-center mt-4">
-          If you are encountering problems signing in, please email lemonaise.dev@gmail.com
+          If you are encountering problems signing in, please email cashcat@indigo.spot
         </p>
       </div>
     </div>

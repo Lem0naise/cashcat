@@ -104,7 +104,7 @@ export default function Account() {
             // Reset confirmation after 5 seconds
             setTimeout(() => setContactConfirmStep(0), 5000);
         } else {
-            window.location.href = 'mailto:lemonaise.dev@gmail.com?subject=CashCat Support Request';
+            window.location.href = 'mailto:cashcat@indigo.spot?subject=CashCat Support Request';
             setContactConfirmStep(0);
         }
     };
@@ -355,7 +355,7 @@ export default function Account() {
                                         : 'bg-white/[.05] hover:bg-white/[.08] text-white/70 hover:text-white'
                                         }`}
                                 >
-                                    {contactConfirmStep === 1 ? 'Click again to email lemonaise.dev@gmail.com' : 'Contact Support'}
+                                    {contactConfirmStep === 1 ? 'Click again to email cashcat@indigo.spot' : 'Contact Support'}
                                 </button>
                                 <button
                                     onClick={handleClearData}
@@ -410,7 +410,7 @@ export default function Account() {
                         <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
                             <h2 className="text-lg font-semibold mb-4">Privacy</h2>
                             <p className="text-sm text-white/70">
-                                For any questions or queries related to privacy or terms of usage of the website, please use the contact form above, or email lemonaise.dev@gmail.com
+                                For any questions or queries related to privacy or terms of usage of the website, please use the contact form above, or email cashcat@indigo.spot
                             </p>
 
                             <div className="flex flex-col gap-4 mt-4">

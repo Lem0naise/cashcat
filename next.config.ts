@@ -8,10 +8,11 @@ const withPWA = require('next-pwa')({
 });
 
 const isMobile = process.env.CAPACITOR_BUILD === 'true';
+const isDocker = process.env.DOCKER_BUILD === 'true';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: isMobile ? 'export' : undefined,
+  output: isMobile ? 'export' : isDocker ? 'standalone' : undefined,
   // Image Optimization configuration
   images: {
     unoptimized: isMobile,

@@ -225,7 +225,7 @@ export default function SignUpClient() {
         </div>
 
         <p className="text-xs font-400 text-white/70 text-center mt-4">
-          If you don't see your confirmation email, check your spam or junk folder. If you are encountering other problems creating an account, please email lemonaise.dev@gmail.com
+          If you don't see your confirmation email, check your spam or junk folder. If you are encountering other problems creating an account, please email cashcat@indigo.spot
         </p>
       </div>
     </div>

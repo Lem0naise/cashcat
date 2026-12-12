@@ -1,0 +1,15 @@
+.git
+.github
+.next
+.vscode
+.idea
+.opencode
+.claude
+node_modules
+out
+android
+ios
+.env
+.env.*
+*.log
+tsconfig.tsbuildinfo

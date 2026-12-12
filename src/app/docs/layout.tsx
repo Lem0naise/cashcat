@@ -181,7 +181,7 @@ export default function DocsLayout({
 							Ask in our Discord
 						</Link>
 						<Link
-							href="mailto:lemonaise.dev@gmail.com"
+							href="mailto:cashcat@indigo.spot"
 							className="block mt-4 text-sm text-green hover:text-green-dark underline"
 						>
 							Or email support here
@@ -241,7 +241,7 @@ export default function DocsLayout({
 									Ask in our Discord
 								</Link>
 								<Link
-									href="mailto:lemonaise.dev@gmail.com"
+									href="mailto:cashcat@indigo.spot"
 									className="block mt-4 text-sm text-green hover:text-green-dark underline"
 								>
 									Or email support here

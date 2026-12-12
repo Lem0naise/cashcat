@@ -79,8 +79,12 @@ export default function RootLayout({
       <body
         className={`${USEFont.variable} antialiased`}
       >
-        <SpeedInsights />
-        <Analytics />
+        {process.env.VERCEL && (
+          <>
+            <SpeedInsights />
+            <Analytics />
+          </>
+        )}
         <Providers>
           <SupabaseProvider>
             <OfflineBadge />
