@@ -4,13 +4,12 @@ import { createHash } from 'crypto';
 export type ApiKeyScope = 'read' | 'read_write';
 export type McpScope = 'mcp:read' | 'mcp:write';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-
 let cachedAdminClient: ReturnType<typeof createClient<any>> | null = null;
 
 export function getAdminClient() {
     if (!cachedAdminClient) {
+        const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+        const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
         cachedAdminClient = createClient<any>(supabaseUrl, supabaseServiceKey, {
             auth: {
                 autoRefreshToken: false,

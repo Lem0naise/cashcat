@@ -2,15 +2,19 @@
 
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY!);
-
 export async function joinWaitlist(email: string) {
     if (!email) {
         return { error: 'Email is required' };
     }
 
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey) {
+        return { error: 'Waitlist is not configured on this server.' };
+    }
+
     try {
-        const { data, error } = await resend.contacts.create({
+        const resend = new Resend(apiKey);
+        const { error } = await resend.contacts.create({
             email,
             audienceId: process.env.RESEND_AUDIENCE_ID || 'YOUR_AUDIENCE_ID',
         });
