@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
-import posthog from 'posthog-js';
 import { User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { createClient } from '../utils/supabase';
@@ -63,9 +62,8 @@ export default function SupabaseProvider({
         setUser(u);
         if (u) {
           localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
-          // Ensure the settings row exists so import/export counts always work
+          // Ensure the settings row exists so user preferences always work
           ensureSettingsRow(u.id, supabase);
-          posthog.identify(u.id);
         } else {
           localStorage.removeItem(USER_CACHE_KEY);
         }
@@ -85,13 +83,11 @@ export default function SupabaseProvider({
         localStorage.setItem(USER_CACHE_KEY, JSON.stringify(u));
         // Ensure the settings row exists (handles new sign-ups and returning users)
         ensureSettingsRow(u.id, supabase);
-        posthog.identify(u.id);
       } else {
         localStorage.removeItem(USER_CACHE_KEY);
         // Clear all cached query data so a new user starts fresh
         if (event === 'SIGNED_OUT') {
           queryClient.clear();
-          posthog.reset();
         }
       }
       setLoading(false);

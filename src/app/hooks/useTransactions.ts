@@ -54,6 +54,7 @@ const fetchTransactions = async (userId: string): Promise<TransactionWithDetails
             .eq('user_id', userId)
             .order('date', { ascending: false })
             .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
             .range(from, from + batchSize - 1);
 
         if (error) throw error;

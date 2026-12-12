@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { joinWaitlist } from '../actions/waitlist';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 export default function WaitlistForm() {
     const [email, setEmail] = useState('');
@@ -23,7 +23,7 @@ export default function WaitlistForm() {
             setStatus('error');
             setMessage(result.error);
         } else {
-            posthog.capture('waitlist_joined');
+            trackEvent('waitlist_joined');
             setStatus('success');
             setMessage('You have been added to the waitlist!');
             setEmail('');

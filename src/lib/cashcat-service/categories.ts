@@ -595,3 +595,143 @@ export async function suggestCategoryForVendor(
         available_categories: Array.from(catById.values()),
     };
 }
+
+function normalizeMatchKey(text: string): string {
+    return text
+        .toLowerCase()
+        .replace(/['’`]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * Loads categories, saved vendor mappings, and recent categorized payment history ONCE
+ * so bulk imports (up to 1,000 rows) can auto-categorize every row in-memory in milliseconds.
+ */
+export async function createBatchCategorySuggester(userId: string) {
+    const supabase = getAdminClient();
+    const [categories, mappingsRes, recentTxRes] = await Promise.all([
+        listCategories(userId),
+        supabase
+            .from('import_mappings')
+            .select('match_type, match_value, match_normalized, category_id')
+            .eq('user_id', userId)
+            .eq('match_type', 'vendor'),
+        supabase
+            .from('transactions')
+            .select('category_id, vendor')
+            .eq('user_id', userId)
+            .eq('type', 'payment')
+            .not('category_id', 'is', null)
+            .order('date', { ascending: false })
+            .limit(1000),
+    ]);
+
+    const catById = new Map<string, { id: string; name: string; group_name: string | null }>(
+        categories.map((c: any) => [c.id, { id: c.id, name: c.name, group_name: c.group_name }])
+    );
+
+    const mappings = ((mappingsRes.data || []) as any[])
+        .filter((m) => m.category_id && catById.has(m.category_id))
+        .map((m) => ({
+            raw: String(m.match_value || ''),
+            norm: normalizeMatchKey(String(m.match_normalized || m.match_value || '')),
+            compact: normalizeMatchKey(String(m.match_normalized || m.match_value || '')).replace(/\s+/g, ''),
+            categoryId: String(m.category_id),
+        }))
+        .filter((m) => m.norm.length > 0);
+
+    // Build normalized vendor -> category frequency table from recent categorized payments
+    const historyFreq = new Map<string, Map<string, number>>();
+    for (const tx of (recentTxRes.data || []) as any[]) {
+        if (!tx.category_id || !catById.has(tx.category_id) || !tx.vendor) continue;
+        const norm = normalizeMatchKey(String(tx.vendor));
+        if (!norm) continue;
+        let counts = historyFreq.get(norm);
+        if (!counts) {
+            counts = new Map();
+            historyFreq.set(norm, counts);
+        }
+        counts.set(tx.category_id, (counts.get(tx.category_id) || 0) + 1);
+    }
+
+    const suggest = (vendor: string, description?: string | null): { id: string; name: string } | null => {
+        const cleanVendor = (vendor || '').trim();
+        const cleanDesc = (description || '').trim();
+        const normVendor = normalizeMatchKey(cleanVendor);
+        const compactVendor = normVendor.replace(/\s+/g, '');
+        const searchText = [cleanVendor, cleanDesc].filter(Boolean).join(' ');
+
+        // 1. Saved vendor mappings
+        if (normVendor) {
+            for (const m of mappings) {
+                if (
+                    m.norm === normVendor ||
+                    m.compact === compactVendor ||
+                    (m.norm.length >= 3 && normVendor.includes(m.norm)) ||
+                    (normVendor.length >= 3 && m.norm.includes(normVendor))
+                ) {
+                    const cat = catById.get(m.categoryId);
+                    if (cat) return { id: cat.id, name: cat.name };
+                }
+            }
+        }
+
+        // 2. Historical transaction frequency (exact normalized match first, then substring)
+        if (normVendor) {
+            const exactCounts = historyFreq.get(normVendor);
+            if (exactCounts && exactCounts.size > 0) {
+                const top = Array.from(exactCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+                const cat = catById.get(top[0]);
+                if (cat) return { id: cat.id, name: cat.name };
+            }
+
+            if (normVendor.length >= 4) {
+                const agg = new Map<string, number>();
+                for (const [histVendor, counts] of historyFreq.entries()) {
+                    if (histVendor.length >= 4 && (histVendor.includes(normVendor) || normVendor.includes(histVendor))) {
+                        for (const [catId, cnt] of counts.entries()) {
+                            agg.set(catId, (agg.get(catId) || 0) + cnt);
+                        }
+                    }
+                }
+                if (agg.size > 0) {
+                    const top = Array.from(agg.entries()).sort((a, b) => b[1] - a[1])[0];
+                    const cat = catById.get(top[0]);
+                    if (cat) return { id: cat.id, name: cat.name };
+                }
+            }
+        }
+
+        // 3. Built-in UK/US/EU vendor keyword dictionary
+        if (searchText) {
+            const keywordSuggestion = suggestVendorKeywordCategory(searchText);
+            if (keywordSuggestion) {
+                const matchedCat = resolveKeywordCategory(keywordSuggestion, categories);
+                if (matchedCat) {
+                    return { id: matchedCat.id, name: matchedCat.name };
+                }
+            }
+        }
+
+        // 4. Direct substring match against user's category names
+        if (searchText) {
+            const lowerSearch = searchText.toLowerCase();
+            for (const cat of catById.values()) {
+                const lowerName = cat.name.toLowerCase();
+                if (lowerName.length >= 4 && lowerSearch.includes(lowerName)) {
+                    return { id: cat.id, name: cat.name };
+                }
+            }
+        }
+
+        return null;
+    };
+
+    return {
+        categories,
+        catById,
+        suggest,
+    };
+}

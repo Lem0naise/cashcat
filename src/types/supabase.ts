@@ -612,6 +612,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      review_transactions: {
+        Args: { p_current: string; p_ids: string[]; p_category: string | null }
+        Returns: string[]
+      }
       delete_user: {
         Args: Record<PropertyKey, never>
         Returns: undefined

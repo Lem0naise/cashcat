@@ -10,11 +10,7 @@ import { format } from 'date-fns';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { incrementUsage } from '@/app/hooks/useUsage';
-import { useUsage, FREE_EXPORT_LIMIT } from '@/app/hooks/useUsage';
-import { useAuthUserId } from '@/app/hooks/useAuthUserId';
-import { useQueryClient } from '@tanstack/react-query';
-import { useSubscription } from '@/hooks/useSubscription';
+import { trackEvent } from '@/lib/analytics';
 
 type ExportModalProps = {
     isOpen: boolean;
@@ -39,10 +35,6 @@ export default function ExportModal({ isOpen, onClose, transactions = [], budget
     const { data: categories = [] } = useCategories();
     const { data: accounts = [] } = useAccounts();
     const { data: transfers = [] } = useTransfers();
-    const queryClient = useQueryClient();
-    const userId = useAuthUserId();
-    const { exportCount } = useUsage();
-    const { subscription } = useSubscription();
 
     const [fromDate, setFromDate] = useState('');
     const [toDate, setToDate] = useState('');
@@ -285,9 +277,10 @@ export default function ExportModal({ isOpen, onClose, transactions = [], budget
                 URL.revokeObjectURL(url);
             }
 
-            // Increment usage counter for free-tier gating
-            await incrementUsage('export_count');
-            queryClient.invalidateQueries({ queryKey: ['usage', userId] });
+            trackEvent('data_exported', {
+                format: exportFormat,
+                scope: dataType,
+            });
 
             onClose();
         } catch (error) {

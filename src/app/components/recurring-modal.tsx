@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { trackEvent } from '@/lib/analytics';
 import { useAccounts } from '@/app/hooks/useAccounts';
 import { useCategories } from '@/app/hooks/useCategories';
 import { useGroups } from '@/app/hooks/useGroups';
@@ -114,6 +115,7 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
                 description: description.trim() || null,
                 auto_post: autoPost,
             });
+            trackEvent('recurring_created', { frequency, type, auto_post: autoPost });
             toast.success('Scheduled transaction saved');
             resetForm();
             setShowCreateForm(false);
@@ -125,6 +127,7 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
     const handlePost = async (items: RecurringWithDetails[]) => {
         try {
             const res = await postMutation.mutateAsync(items);
+            trackEvent('recurring_posted', { count: res.postedCount });
             toast.success(`Posted ${res.postedCount} scheduled transaction${res.postedCount === 1 ? '' : 's'}`);
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Failed to post scheduled transaction');
@@ -136,10 +139,12 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
         try {
             if (!next || (item.end_date && next > item.end_date)) {
                 await updateMutation.mutateAsync({ id: item.id, updates: { is_active: false } });
+                trackEvent('recurring_skipped', { completed: true });
                 toast.success('Skipped final occurrence (schedule completed)');
             } else {
                 await updateMutation.mutateAsync({ id: item.id, updates: { next_date: next } });
-                toast.success(`Skipped — next due ${next}`);
+                trackEvent('recurring_skipped', { completed: false });
+                toast.success(`Skipped, next due ${next}`);
             }
         } catch {
             toast.error('Failed to skip occurrence');
@@ -159,6 +164,7 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
         if (!confirm(`Delete recurring rule for "${item.vendor}"? Past posted transactions stay untouched.`)) return;
         try {
             await deleteMutation.mutateAsync(item.id);
+            trackEvent('recurring_deleted', { frequency: item.frequency });
             toast.success('Recurring rule deleted');
         } catch {
             toast.error('Failed to delete rule');

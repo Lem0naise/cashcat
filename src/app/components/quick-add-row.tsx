@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { debounce } from 'lodash';
-import { Parser } from 'expr-eval';
+import { arithmetic } from '@/lib/arithmetic';
 import { useAccounts } from '../hooks/useAccounts';
 import { useCategories } from '../hooks/useCategories';
 import { useGroups } from '../hooks/useGroups';
 import { useVendors } from '../hooks/useVendors';
 import { useTransactions } from '../hooks/useTransactions';
 import { getCurrencySymbol } from './charts/utils';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 type Vendor = { id: string; name: string };
 
@@ -35,8 +35,7 @@ function evaluateExpression(expression: string): number {
     try {
         const sanitized = expression.replace(/[^0-9+\-*/.()]/g, '');
         if (!sanitized) return 0;
-        const parser = new Parser();
-        const result = parser.evaluate(sanitized);
+        const result = arithmetic(sanitized);
         return typeof result === 'number' && !isNaN(result) ? Math.max(0, result) : 0;
     } catch {
         return 0;
@@ -284,7 +283,8 @@ export default function QuickAddRow({ onSubmit, onCancel, autoFocus = false, amo
             category_id: type === 'payment' ? categoryId : null,
         });
 
-        posthog.capture('transaction_added', {
+        trackEvent('transaction_added', {
+            source: 'quick_add',
             transaction_type: type,
             has_category: type === 'payment' ? !!categoryId : false,
         });

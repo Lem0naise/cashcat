@@ -11,6 +11,17 @@ export default function ApiDocs() {
                 <p className="text-xl text-white/70">
                     Programmatically access your CashCat data using secure API keys.
                 </p>
+                <div className="mt-5 p-4 rounded-xl bg-green/10 border border-green/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-sm text-white/80">
+                        Connecting an AI assistant like Claude, ChatGPT, Cursor, or OpenCode? Use our native <strong className="text-white">MCP Server</strong> instead.
+                    </p>
+                    <Link
+                        href="/docs/mcp"
+                        className="px-4 py-2 rounded-lg bg-green text-black font-bold text-xs hover:bg-green-dark transition-colors shrink-0 text-center"
+                    >
+                        View MCP Docs &rarr;
+                    </Link>
+                </div>
             </div>
 
             <div className="space-y-12">
@@ -422,7 +433,8 @@ export default function ApiDocs() {
                             <code>/api/v1/transactions</code>
                         </h3>
                         <p className="mb-4 text-white/70">
-                            Create a new transaction. Useful for importing data from other tools.
+                            Create a new transaction, log a multi-category split receipt (<code>splits[]</code>), or ingest real-time Apple Pay Shortcuts and Android bank push notifications (<code>notification_text</code>).
+                            Supports human-readable <code>category_name</code> / <code>account_name</code>, <code>dry_run=true</code> previews, and <code>Idempotency-Key</code> headers.
                         </p>
 
                         <h4 className="text-sm font-semibold uppercase tracking-wider text-white/50 mb-2">Request Body (JSON)</h4>
@@ -439,39 +451,57 @@ export default function ApiDocs() {
                                 <tbody>
                                     <tr className="border-b border-white/5">
                                         <td className="py-2 px-4 font-mono text-green">amount</td>
-                                        <td className="py-2 px-4">number</td>
-                                        <td className="py-2 px-4 text-green">Yes</td>
-                                        <td className="py-2 px-4 text-white/60">Value of transaction. Expenses are negative.</td>
+                                        <td className="py-2 px-4">number | string</td>
+                                        <td className="py-2 px-4 text-green">Yes*</td>
+                                        <td className="py-2 px-4 text-white/60">Transaction amount (currency symbols like <code>£12.50</code> accepted). Optional when <code>notification_text</code> or <code>splits</code> is provided.</td>
                                     </tr>
                                     <tr className="border-b border-white/5">
                                         <td className="py-2 px-4 font-mono text-green">date</td>
                                         <td className="py-2 px-4">string</td>
-                                        <td className="py-2 px-4 text-green">Yes</td>
-                                        <td className="py-2 px-4 text-white/60">Format: YYYY-MM-DD</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">ISO date (<code>YYYY-MM-DD</code>) or timestamp. Defaults to today.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">vendor / merchant</td>
+                                        <td className="py-2 px-4">string</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">Merchant or payee name (<code>merchant</code> alias supported for Apple Pay Shortcuts).</td>
                                     </tr>
                                     <tr className="border-b border-white/5">
                                         <td className="py-2 px-4 font-mono text-green">description</td>
                                         <td className="py-2 px-4">string</td>
-                                        <td className="py-2 px-4 text-green">Yes</td>
-                                        <td className="py-2 px-4 text-white/60">Transaction description.</td>
-                                    </tr>
-                                    <tr className="border-b border-white/5">
-                                        <td className="py-2 px-4 font-mono text-green">category_id</td>
-                                        <td className="py-2 px-4">string (uuid)</td>
-                                        <td className="py-2 px-4 text-green">Yes</td>
-                                        <td className="py-2 px-4 text-white/60">UUID of the category.</td>
-                                    </tr>
-                                    <tr className="border-b border-white/5">
-                                        <td className="py-2 px-4 font-mono text-green">account_id</td>
-                                        <td className="py-2 px-4">string (uuid)</td>
                                         <td className="py-2 px-4 text-white/50">No</td>
-                                        <td className="py-2 px-4 text-white/60">UUID of the account. Defaults to your default account if omitted.</td>
+                                        <td className="py-2 px-4 text-white/60">Optional memo or notes.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">category_id / category_name</td>
+                                        <td className="py-2 px-4">string</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">Category UUID or name. If omitted, CashCat auto-suggests from saved mappings or leaves uncategorized for review.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">account_id / account_name / card</td>
+                                        <td className="py-2 px-4">string</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">Account UUID, name, or Apple Pay <code>card</code>. Defaults to your default account if omitted.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">splits</td>
+                                        <td className="py-2 px-4">array</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">Optional array of <code>{`{ amount, category_id | category_name, description? }`}</code> to split one receipt across categories.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">notification_text</td>
+                                        <td className="py-2 px-4">string</td>
+                                        <td className="py-2 px-4 text-white/50">No</td>
+                                        <td className="py-2 px-4 text-white/60">Raw Android bank push notification text (Monzo, Starling, Chase, Revolut). Parsed server-side.</td>
                                     </tr>
                                     <tr className="border-b border-white/5">
                                         <td className="py-2 px-4 font-mono text-green">type</td>
                                         <td className="py-2 px-4">string</td>
                                         <td className="py-2 px-4 text-white/50">No</td>
-                                        <td className="py-2 px-4 text-white/60">'income' or 'payment'. Defaults to 'payment'.</td>
+                                        <td className="py-2 px-4 text-white/60"><code>income</code> or <code>payment</code>. Defaults to <code>payment</code>.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -484,9 +514,10 @@ export default function ApiDocs() {
   -H "Content-Type: application/json" \\
   -d '{
     "amount": -25.50,
-    "description": "API Test Purchase",
+    "vendor": "Tesco",
+    "description": "Weekly groceries",
     "date": "2026-02-02",
-    "category_id": "2fb65eee-ab32-4299-b6d4-5ed61f829204"
+    "category_name": "Groceries"
   }'`}
                         </pre>
 
@@ -496,14 +527,87 @@ export default function ApiDocs() {
   "data": {
     "id": "new-uuid-string",
     "amount": -25.50,
-    "description": "API Test Purchase",
+    "vendor": "Tesco",
+    "description": "Weekly groceries",
     "date": "2026-02-02",
     "category_id": "2fb65eee-ab32-4299-b6d4-5ed61f829204",
     "account_id": "default-account-uuid",
-    "type": "expense",
+    "type": "payment",
     "created_at": "2026-02-02T12:00:00Z"
   }
 }`}
+                        </pre>
+                    </div>
+
+                    {/* GET / PATCH / DELETE Single Transaction */}
+                    <div className="mb-12 border-b border-white/5 pb-10">
+                        <h3 className="text-xl font-medium mb-3 flex items-center gap-2 flex-wrap">
+                            <span className="bg-blue-500/20 text-blue-400 px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">GET</span>
+                            <span className="bg-yellow-500/20 text-yellow-400 px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">PATCH</span>
+                            <span className="bg-red-500/20 text-red-400 px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">DELETE</span>
+                            <code>/api/v1/transactions/[id]</code>
+                        </h3>
+                        <p className="mb-4 text-white/70">
+                            Fetch, update (<code>amount</code>, <code>date</code>, <code>vendor</code>, <code>description</code>, <code>category_id</code>, <code>category_name</code>, <code>account_id</code>, <code>account_name</code>, <code>needs_review</code>), or permanently delete a single transaction.
+                        </p>
+                        <pre className="bg-black/30 p-4 rounded-lg border border-white/10 overflow-x-auto text-sm text-white/80">
+                            {`curl -X PATCH https://cashcat.app/api/v1/transactions/TRANSACTION_UUID \\
+  -H "Authorization: Bearer cc_live_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{ "category_name": "Groceries", "needs_review": false }'`}
+                        </pre>
+                    </div>
+
+                    {/* POST Bulk Transactions */}
+                    <div className="mb-12 border-b border-white/5 pb-10">
+                        <h3 className="text-xl font-medium mb-3 flex items-center gap-3">
+                            <span className="bg-green/20 text-green px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">POST</span>
+                            <code>/api/v1/transactions/bulk</code>
+                        </h3>
+                        <p className="mb-4 text-white/70">
+                            Batch-import up to <strong>1,000 transactions</strong> per request with ±3-day settlement duplicate detection (<code>date_tolerance_days</code>), automatic internal transfer detection (<code>suggested_transfers</code> / <code>auto_convert_transfers</code>), uncategorized review fallback (<code>allow_uncategorized</code>), <code>dry_run</code> preview, and batch <code>idempotency_key</code> retry safety.
+                        </p>
+                        <pre className="bg-black/30 p-4 rounded-lg border border-white/10 overflow-x-auto text-sm text-white/80">
+                            {`curl -X POST https://cashcat.app/api/v1/transactions/bulk \\
+  -H "Authorization: Bearer cc_live_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "account_name": "Starling",
+    "dry_run": true,
+    "skip_duplicates": true,
+    "date_tolerance_days": 3,
+    "idempotency_key": "starling-2026-q1",
+    "transactions": [
+      { "date": "2026-01-05", "vendor": "Sainsburys", "amount": -42.10, "type": "payment" }
+    ]
+  }'`}
+                        </pre>
+                    </div>
+
+                    {/* Recurring Transactions */}
+                    <div className="mb-12 border-b border-white/5 pb-10">
+                        <h3 className="text-xl font-medium mb-3 flex items-center gap-2 flex-wrap">
+                            <span className="bg-blue-500/20 text-blue-400 px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">GET</span>
+                            <span className="bg-green/20 text-green px-2 py-1 rounded text-xs font-bold uppercase tracking-wide">POST</span>
+                            <code>/api/v1/recurring</code>
+                        </h3>
+                        <p className="mb-4 text-white/70">
+                            List or create scheduled recurring transactions (<code>daily</code>, <code>weekly</code>, <code>biweekly</code>, <code>monthly</code>, <code>quarterly</code>, <code>yearly</code>, or <code>once</code>).
+                            Update, pause, skip next (<code>skip_next: true</code>), or delete schedules via <code>PATCH</code> / <code>DELETE /api/v1/recurring/[id]</code>, and idempotently post all due occurrences via <code>POST /api/v1/recurring/process</code>.
+                        </p>
+                        <pre className="bg-black/30 p-4 rounded-lg border border-white/10 overflow-x-auto text-sm text-white/80">
+                            {`curl -X POST https://cashcat.app/api/v1/recurring \\
+  -H "Authorization: Bearer cc_live_..." \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "vendor": "Spotify",
+    "amount": 10.99,
+    "type": "payment",
+    "frequency": "monthly",
+    "next_date": "2026-03-14",
+    "category_name": "Subscriptions",
+    "auto_post": true
+  }'`}
                         </pre>
                     </div>
 
@@ -783,9 +887,9 @@ export default function ApiDocs() {
                 <section>
                     <h2 className="text-2xl font-semibold mb-4 text-green">How to Get Keys</h2>
                     <ol className="list-decimal list-inside space-y-2 text-white/80">
-                        <li>Go to <Link href="/account" className="text-green hover:underline">Account Settings</Link>.</li>
-                        <li>Scroll down to the <strong>API Keys</strong> section.</li>
-                        <li>Click <strong>Create New Key</strong> and give it a name (e.g., "Python Script").</li>
+                        <li>Go to <Link href="/connect" className="text-green hover:underline">Connect AI</Link> (or <Link href="/account" className="text-green hover:underline">Account Settings</Link>).</li>
+                        <li>Scroll to <strong>Personal API Keys</strong> and click <strong>+ Create API Key</strong>.</li>
+                        <li>Pick a name and scope (<code>Read Only</code> or <code>Read &amp; Write</code>).</li>
                         <li>Copy the key immediately. We only show it once!</li>
                     </ol>
                 </section>

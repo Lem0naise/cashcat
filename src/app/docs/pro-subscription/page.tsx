@@ -2,17 +2,17 @@ import React from 'react';
 import Link from 'next/link';
 
 export const metadata = {
-    title: 'CashCat Pro Subscription | CashCat Documentation',
-    description: 'Learn about the CashCat Pro subscription, what is included, and how to upgrade to support independent development.',
+    title: 'CashTiger Subscription | CashCat Documentation',
+    description: 'Learn about the CashTiger subscription, what is included, and how to upgrade to support independent development.',
 };
 
 export default function ProSubscriptionDocs() {
     return (
         <article className="prose prose-invert prose-green max-w-none font-[family-name:var(--font-suse)]">
-            <h1 className="text-4xl font-black mb-6">CashCat Pro Subscription</h1>
+            <h1 className="text-4xl font-black mb-6">CashTiger Subscription</h1>
 
             <p className="text-xl text-white/70 mb-8 leading-relaxed">
-                CashCat is designed to be free and completely robust for everyday use. However, for power users who want more advanced tools and analytics (and who want to support the ongoing development of the app), we offer <strong>CashCat Pro</strong>.
+                CashCat is designed to be free and completely robust for everyday use. However, for power users who want more advanced tools and analytics (and who want to support the ongoing development of the app), we offer <strong>CashTiger</strong>.
             </p>
 
             <div className="bg-green/10 border border-green/20 rounded-xl p-6 mb-12">
@@ -20,13 +20,13 @@ export default function ProSubscriptionDocs() {
                     <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                     </svg>
-                    Why CashCat Pro?
+                    Why CashTiger?
                 </h3>
                 <p className="text-white/80 m-0">
                     CashCat doesn't sell your data, show you ads, or push sketchy financial products. The only way we keep the servers running and continue building new features is through direct support from users like you.
                 </p>
                 <div className="mt-4">
-                    <Link href="https://pro.cashcat.app" className="inline-block bg-green text-black px-4 py-2 rounded-lg font-bold text-sm hover:bg-green-dark transition-colors no-underline">View Pricing via Storefront</Link>
+                    <Link href="/account" className="inline-block bg-green text-black px-4 py-2 rounded-lg font-bold text-sm hover:bg-green-dark transition-colors no-underline">Choose a plan</Link>
                 </div>
             </div>
 
@@ -41,13 +41,13 @@ export default function ProSubscriptionDocs() {
                 <li>Basic income vs. spending analytics and net worth tracking.</li>
             </ul>
 
-            <h2 className="text-2xl font-bold mb-4">CashCat Pro (£2.99/mo or £24.99/yr)</h2>
-            <p className="mb-4 text-white/80">Upgrading to CashCat Pro unlocks advanced visual analytics and unlimited accounts while directly funding independent hosting &amp; development:</p>
+            <h2 className="text-2xl font-bold mb-4">CashTiger (£2.99/mo or £29.99/yr)</h2>
+            <p className="mb-4 text-white/80">Upgrading to CashTiger unlocks advanced visual analytics and unlimited accounts while directly funding independent hosting &amp; development:</p>
 
             <div className="space-y-6 mb-12">
                 <div className="glass-card-blue p-6 rounded-xl border border-white/5">
                     <h3 className="text-lg font-bold text-white mb-2 mt-0">Unlimited Accounts</h3>
-                    <p className="text-white/70 text-sm m-0">The free version is great for a basic checking/savings setup, but power users often have dozens of accounts. Pro lets you add as many accounts as you need.</p>
+                    <p className="text-white/70 text-sm m-0">The free version is great for a basic checking/savings setup, but power users often have dozens of accounts. CashTiger lets you add as many accounts as you need.</p>
                 </div>
 
                 <div className="glass-card-blue p-6 rounded-xl border border-white/5">
@@ -63,20 +63,20 @@ export default function ProSubscriptionDocs() {
 
             <h2 className="text-2xl font-bold mb-4 mt-8">How to Upgrade</h2>
             <p className="mb-4 text-white/80">
-                To upgrade to CashCat Pro, make sure you are signed into your CashCat account first, then upgrade from within the app. This ensures your purchase is securely linked to your account.
+                To upgrade to CashTiger, make sure you are signed into your CashCat account first, then upgrade from within the app. This ensures your purchase is securely linked to your account.
             </p>
             <ul className="mb-12 text-white/80">
                 <li>Sign in (or create a free account) at <Link href="/login" className="text-green hover:underline">cashcat.app/login</Link>.</li>
-                <li>Upgrade from within the app using the Pro upgrade prompts or your account settings.</li>
-                <li>Manage your subscription or billing via <Link href="https://pro.cashcat.app" className="text-green hover:underline">pro.cashcat.app</Link>.</li>
+                <li>Upgrade from within the app using the CashTiger upgrade prompts or your account settings.</li>
+                <li>Manage your subscription or billing via <Link href="/account" className="text-green hover:underline">Account</Link>.</li>
             </ul>
 
             <h2 className="text-2xl font-bold mb-4 mt-8">Troubleshooting Your Purchase</h2>
 
             <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-6 mb-6">
-                <h3 className="text-lg font-bold text-yellow-400 mb-2 mt-0">Purchased Pro before creating an account?</h3>
+                <h3 className="text-lg font-bold text-yellow-400 mb-2 mt-0">Missing your subscription?</h3>
                 <p className="text-white/80 text-sm mb-3">
-                    CashCat Pro must be purchased while signed in so that your subscription can be linked to your account. If you completed a Lemon Squeezy checkout without being logged in first, don&apos;t worry: your purchase is not lost.
+                    CashTiger must be purchased while signed in so that your subscription can be linked to your account. If your purchase is missing, check that you are signed into the same account you used to start checkout.
                 </p>
                 <p className="text-white/80 text-sm mb-4">
                     Simply get in touch and we'll manually attach your purchase to your account straight away. Please include the email address you used during checkout.

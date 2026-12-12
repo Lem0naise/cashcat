@@ -24,10 +24,7 @@ const nextConfig = {
     ],
   },
 
-  // Required to support PostHog trailing slash API requests
-  skipTrailingSlashRedirect: true,
-
-  // Rewrites: PostHog reverse proxy + OAuth 2.1 MCP discovery well-known endpoints
+  // Rewrites: OAuth 2.1 & OIDC MCP discovery well-known endpoints
   async rewrites() {
     if (isMobile) return [];
     return [
@@ -44,12 +41,8 @@ const nextConfig = {
         destination: '/api/oauth/authorization-server',
       },
       {
-        source: '/ingest/static/:path*',
-        destination: 'https://eu-assets.i.posthog.com/static/:path*',
-      },
-      {
-        source: '/ingest/:path*',
-        destination: 'https://eu.i.posthog.com/:path*',
+        source: '/.well-known/openid-configuration',
+        destination: '/api/oauth/authorization-server',
       },
     ];
   },

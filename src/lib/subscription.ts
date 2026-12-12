@@ -1,3 +1,4 @@
+import { paidAccess } from './subscription-access';
 import { adminClient } from '@/app/utils/supabase/admin';
 
 export type SubscriptionStatus =
@@ -11,15 +12,13 @@ export type SubscriptionStatus =
     | 'inactive';
 
 export interface SubscriptionInfo {
+    provider?: 'stripe' | 'legacy';
     isActive: boolean;
     status: SubscriptionStatus | null;
     variantId: string | null;
     renewsAt: string | null;
     endsAt: string | null;
 }
-
-/** Statuses that grant access to Pro features */
-const ACTIVE_STATUSES: SubscriptionStatus[] = ['active', 'on_trial'];
 
 /**
  * Emails that always get Pro access, regardless of Supabase subscription rows.
@@ -42,7 +41,7 @@ const FOREVER_PRO_EMAILS = new Set([
  * // In a Server Component:
  * const { isActive } = await checkSubscription(userId);
  */
-export async function checkSubscription(userId: string): Promise<SubscriptionInfo> {
+export async function checkSubscription(userId: string, strict = false): Promise<SubscriptionInfo> {
     if (!userId) {
         return { isActive: false, status: null, variantId: null, renewsAt: null, endsAt: null };
     }
@@ -61,32 +60,6 @@ export async function checkSubscription(userId: string): Promise<SubscriptionInf
         };
     }
 
-    // Check the subscriptions table
-    const { data, error } = await adminClient
-        .from('subscriptions')
-        .select('status, variant_id, renews_at, ends_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-    if (error) {
-        console.error('[checkSubscription] DB error:', error.message);
-        return { isActive: false, status: null, variantId: null, renewsAt: null, endsAt: null };
-    }
-
-    if (!data) {
-        return { isActive: false, status: null, variantId: null, renewsAt: null, endsAt: null };
-    }
-
-    const status = data.status as SubscriptionStatus;
-    const isActive = ACTIVE_STATUSES.includes(status);
-
-    return {
-        isActive,
-        status,
-        variantId: data.variant_id ?? null,
-        renewsAt: data.renews_at ?? null,
-        endsAt: data.ends_at ?? null,
-    };
+    return await paidAccess(adminClient, userId, strict) ??
+        { isActive: false, status: null, variantId: null, renewsAt: null, endsAt: null };
 }

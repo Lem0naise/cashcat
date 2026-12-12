@@ -2,7 +2,7 @@
 
 import { useEffect, useState, RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { Parser } from 'expr-eval';
+import { arithmetic } from '@/lib/arithmetic';
 import { getCurrencySymbol } from '@/app/components/charts/utils';
 
 interface MoneyInputProps {
@@ -67,8 +67,7 @@ export default function MoneyInput({
             const sanitized = expression.replace(/[^0-9+\-*/.()]/g, '');
             if (!sanitized) return 0;
 
-            const parser = new Parser();
-            const result = parser.evaluate(sanitized);
+            const result = arithmetic(sanitized);
             if (typeof result === 'number' && !isNaN(result)) {
                 if (canBeNegative) return result;
                 return Math.max(0, result);

@@ -10,9 +10,9 @@ const TOOL_CATEGORIES = [
     {
         title: 'Overview & Queries (Read)',
         items: [
-            { name: 'cashcat_financial_overview', desc: 'Monthly snapshot: net worth, budget totals, overspending, cashflow, recent activity, and unreviewed count.' },
+            { name: 'cashcat_financial_overview', desc: 'Monthly snapshot: net worth, accounts (with latest_transaction_date and transaction_count), budget totals, overspending, cashflow, recent activity, and unreviewed count.' },
             { name: 'cashcat_full_context', desc: 'Complete multi-table bundle for deep monthly/annual reviews.' },
-            { name: 'cashcat_get', desc: 'Flexible query across accounts, categories, budget-left, groups, assignments, transactions, transfers, vendors, mappings, reconciliations, settings, and notes.' },
+            { name: 'cashcat_get', desc: 'Flexible query across accounts, categories, budget-left, groups, assignments, transactions, transfers, recurring, vendors, mappings, reconciliations, settings, and notes (consistently returns a normalized data key).' },
             { name: 'cashcat_suggest_category', desc: 'Smart category matching for receipts/vendors using saved rules, history, and merchant rules.' },
         ],
     },
@@ -20,7 +20,7 @@ const TOOL_CATEGORIES = [
         title: 'Transactions, Receipts & Splits (Write)',
         items: [
             { name: 'cashcat_create_transaction', desc: 'Log a single or split receipt transaction (pass splits[] for multi-category receipts). Auto-normalizes sign, checks duplicates, supports dry_run & idempotency_key.' },
-            { name: 'cashcat_bulk_create_transactions', desc: 'Batch import up to 200 transactions (statements/PDFs/screenshots) with built-in duplicate detection and dry_run preview.' },
+            { name: 'cashcat_bulk_create_transactions', desc: 'Batch import up to 1,000 transactions (full-year CSVs/statements/PDFs) with ±3-day settlement duplicate detection, uncategorized review fallback, internal transfer detection, idempotency_key retry safety, and dry_run preview.' },
             { name: 'cashcat_update_transaction', desc: 'Edit date, amount, vendor, description, category, account, or needs_review.' },
             { name: 'cashcat_delete_transaction', desc: 'Permanently delete a transaction (marked destructive for client confirmation).' },
             { name: 'cashcat_mark_reviewed', desc: 'Clear the needs_review flag on specific or all MCP-logged transactions.' },
@@ -49,7 +49,7 @@ const TOOL_CATEGORIES = [
         items: [
             { name: 'cashcat_create_account / update / delete', desc: 'Create accounts (with optional starting balance), rename, set default, or archive.' },
             { name: 'cashcat_create_transfer / update / delete', desc: 'Record, edit, or delete transfers between accounts by name or ID.' },
-            { name: 'cashcat_reconcile_account', desc: 'Compare real bank balance vs CashCat balance, report discrepancy, and log a checkpoint.' },
+            { name: 'cashcat_reconcile_account', desc: 'Compare real bank balance vs CashCat balance, report discrepancy, optionally post a balance adjustment (create_adjustment: true, great for investment accounts), and log a checkpoint.' },
         ],
     },
     {

@@ -11,6 +11,7 @@ import MobileNav from '@/app/components/mobileNav';
 import ProtectedRoute from '@/app/components/protected-route';
 import { createClient } from '@/app/utils/supabase';
 import { copyToClipboard } from '@/lib/clipboard';
+import { trackEvent } from '@/lib/analytics';
 
 const EXAMPLE_PROMPTS = [
     {
@@ -182,10 +183,16 @@ export default function ConnectAiPage() {
         };
     }, [supabase]);
 
-    const copyText = async (text: string, message = 'Copied!', isEndpoint = false) => {
+    const copyText = async (
+        text: string,
+        message = 'Copied!',
+        isEndpoint = false,
+        onCopied?: () => void
+    ) => {
         const ok = await copyToClipboard(text);
         if (ok) {
             toast.success(message);
+            onCopied?.();
             if (isEndpoint) {
                 setUrlCopied(true);
                 setTimeout(() => setUrlCopied(false), 2000);
@@ -201,6 +208,7 @@ export default function ConnectAiPage() {
         if (error) {
             toast.error(error.message || 'Failed to disconnect client');
         } else {
+            trackEvent('oauth_grant_revoked');
             setGrants((prev) => prev.filter((g) => g.client.id !== clientId));
             toast.success(`Disconnected ${clientName}`);
         }
@@ -261,7 +269,7 @@ export default function ConnectAiPage() {
                                 <div className="flex items-center gap-2 shrink-0">
                                     <button
                                         type="button"
-                                        onClick={() => copyText(mcpUrl, 'MCP URL copied!', true)}
+                                        onClick={() => copyText(mcpUrl, 'MCP URL copied!', true, () => trackEvent('mcp_url_copied'))}
                                         className="px-4 py-2 bg-green text-black font-bold rounded-lg text-sm hover:bg-green-dark transition-colors"
                                     >
                                         {urlCopied ? 'Copied!' : 'Copy URL'}
@@ -280,7 +288,10 @@ export default function ConnectAiPage() {
                         <div className="p-5 sm:p-6 bg-white/[.02] rounded-2xl border border-white/10 space-y-5">
                             <div className="flex flex-wrap gap-2 border-b border-white/10 pb-4">
                                 <button
-                                    onClick={() => setActiveTab('oauth')}
+                                    onClick={() => {
+                                        setActiveTab('oauth');
+                                        trackEvent('connect_tab_switched', { tab: 'oauth' });
+                                    }}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                                         activeTab === 'oauth'
                                             ? 'bg-green text-black'
@@ -290,7 +301,10 @@ export default function ConnectAiPage() {
                                     1-Click OAuth (Claude &amp; ChatGPT)
                                 </button>
                                 <button
-                                    onClick={() => setActiveTab('apikey')}
+                                    onClick={() => {
+                                        setActiveTab('apikey');
+                                        trackEvent('connect_tab_switched', { tab: 'apikey' });
+                                    }}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                                         activeTab === 'apikey'
                                             ? 'bg-green text-black'
@@ -300,7 +314,10 @@ export default function ConnectAiPage() {
                                     API Key (Claude Code, Cursor, OpenCode, T3)
                                 </button>
                                 <button
-                                    onClick={() => setActiveTab('mobile')}
+                                    onClick={() => {
+                                        setActiveTab('mobile');
+                                        trackEvent('connect_tab_switched', { tab: 'mobile' });
+                                    }}
                                     className={`px-4 py-2 rounded-xl text-sm font-bold transition-all ${
                                         activeTab === 'mobile'
                                             ? 'bg-green text-black'
@@ -354,7 +371,11 @@ export default function ConnectAiPage() {
                                             <div className="flex items-center justify-between text-xs text-white/50 mb-1.5">
                                                 <span className="uppercase tracking-wider font-semibold">Claude Code CLI</span>
                                                 <button
-                                                    onClick={() => copyText(claudeCodeCmd, 'Command copied!')}
+                                                    onClick={() =>
+                                                        copyText(claudeCodeCmd, 'Command copied!', false, () =>
+                                                            trackEvent('mcp_snippet_copied', { kind: 'claude_code' })
+                                                        )
+                                                    }
                                                     className="text-green hover:underline font-medium"
                                                 >
                                                     Copy
@@ -371,7 +392,11 @@ export default function ConnectAiPage() {
                                                     Cursor / OpenCode / T3 Code / Generic MCP JSON
                                                 </span>
                                                 <button
-                                                    onClick={() => copyText(genericJson, 'JSON config copied!')}
+                                                    onClick={() =>
+                                                        copyText(genericJson, 'JSON config copied!', false, () =>
+                                                            trackEvent('mcp_snippet_copied', { kind: 'mcp_json' })
+                                                        )
+                                                    }
                                                     className="text-green hover:underline font-medium"
                                                 >
                                                     Copy
@@ -405,6 +430,7 @@ export default function ConnectAiPage() {
                                                     href={IOS_SHORTCUT_URL}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
+                                                    onClick={() => trackEvent('ios_shortcut_clicked')}
                                                     className="block w-full py-2.5 px-4 rounded-lg bg-green text-black font-bold text-sm text-center hover:bg-green-dark transition-colors"
                                                 >
                                                     Install 1-Click iCloud Shortcut &rarr;
@@ -420,7 +446,11 @@ export default function ConnectAiPage() {
                                             <div className="flex items-center justify-between text-[11px] text-white/50 pt-1">
                                                 <span className="uppercase font-semibold">Apple Pay JSON Shape</span>
                                                 <button
-                                                    onClick={() => copyText(applePayPayload, 'Apple Pay JSON template copied!')}
+                                                    onClick={() =>
+                                                        copyText(applePayPayload, 'Apple Pay JSON template copied!', false, () =>
+                                                            trackEvent('mcp_snippet_copied', { kind: 'apple_pay' })
+                                                        )
+                                                    }
                                                     className="text-green hover:underline font-medium"
                                                 >
                                                     Copy JSON
@@ -449,7 +479,11 @@ export default function ConnectAiPage() {
                                             <div className="flex items-center justify-between text-[11px] text-white/50 pt-1">
                                                 <span className="uppercase font-semibold">MacroDroid Body (click to copy)</span>
                                                 <button
-                                                    onClick={() => copyText(macroDroidPayload, 'MacroDroid payload copied!')}
+                                                    onClick={() =>
+                                                        copyText(macroDroidPayload, 'MacroDroid payload copied!', false, () =>
+                                                            trackEvent('mcp_snippet_copied', { kind: 'android_macrodroid' })
+                                                        )
+                                                    }
                                                     className="text-green hover:underline font-medium"
                                                 >
                                                     Copy JSON
@@ -539,7 +573,11 @@ export default function ConnectAiPage() {
                                 {EXAMPLE_PROMPTS.map((item) => (
                                     <button
                                         key={item.title}
-                                        onClick={() => copyText(item.prompt, `Copied "${item.title}" prompt!`)}
+                                        onClick={() =>
+                                            copyText(item.prompt, `Copied "${item.title}" prompt!`, false, () =>
+                                                trackEvent('mcp_prompt_copied', { title: item.title })
+                                            )
+                                        }
                                         className="text-left p-4 rounded-xl bg-white/[.03] hover:bg-white/[.07] border border-white/10 hover:border-green/40 transition-all group"
                                     >
                                         <div className="flex items-center justify-between gap-2 mb-1.5">

@@ -1,6 +1,6 @@
 'use client';
 
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 interface OnboardingOverlayProps {
     onStartOnboarding: () => void;
@@ -27,7 +27,7 @@ export default function OnboardingOverlay({ onStartOnboarding }: OnboardingOverl
 
             <button
                 onClick={() => {
-                    posthog.capture('onboarding_started');
+                    trackEvent('onboarding_started');
                     onStartOnboarding();
                 }}
                 className="w-full bg-green hover:bg-green-dark text-black font-semibold px-6 py-3 rounded-xl transition-colors text-sm"

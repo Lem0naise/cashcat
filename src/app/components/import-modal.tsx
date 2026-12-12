@@ -10,11 +10,9 @@ import { useTransactions, TransactionWithDetails } from '@/app/hooks/useTransact
 import { createClient } from '@/app/utils/supabase';
 import { getCachedUserId } from '@/app/hooks/useAuthUserId';
 import { useQueryClient } from '@tanstack/react-query';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 import { parseCSV, detectDelimiter, readFileAsText } from '@/app/utils/csv-parser';
-import { incrementUsage, useUsage, FREE_IMPORT_LIMIT } from '@/app/hooks/useUsage';
-import { useSubscription } from '@/hooks/useSubscription';
 import {
     IMPORT_PRESETS,
     detectFormat,
@@ -176,8 +174,6 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
     const { data: existingTransactions = [] } = useTransactions();
     const queryClient = useQueryClient();
     const _currentUserId = getCachedUserId();
-    const { importCount } = useUsage();
-    const { subscription } = useSubscription();
 
     // ── State ──
     const [step, setStep] = useState<ImportStep>('upload');
@@ -535,7 +531,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
             setCsvHeaders(parsed.headers);
             setCsvRows(parsed.rows);
 
-            posthog.capture('csv_import_started', { file_name: file.name, row_count: parsed.rows.length });
+            trackEvent('csv_import_started', { row_count: parsed.rows.length });
 
             // Try to auto-detect format
             const preset = detectFormat(parsed.headers);
@@ -1163,15 +1159,12 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
 
             toast.success(`Successfully imported ${toImport.length} transactions`);
 
-            posthog.capture('csv_import_completed', { imported_count: toImport.length });
-
-            // Increment usage counter for free-tier gating
-            await incrementUsage('import_count');
-            queryClient.invalidateQueries({ queryKey: ['usage', _currentUserId] });
+            trackEvent('csv_import_completed', { imported_count: toImport.length });
 
             onImportComplete(Array.from(accountIdMap.values()));
             onClose();
         } catch (err) {
+            trackEvent('csv_import_failed');
             console.error('Import error:', err);
             toast.error('Failed to import transactions. Please try again.');
         } finally {

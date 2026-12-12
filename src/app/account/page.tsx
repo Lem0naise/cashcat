@@ -193,10 +193,10 @@ export default function Account() {
                             </div>
                         </div>
 
-                        {/* CashCat Pro Subscription */}
+                        {/* CashTiger Subscription */}
                         <div className="mt-6 p-4 bg-white/[.02] rounded-lg border-b-4">
                             <div className="flex items-center gap-2 mb-2">
-                                <h2 className="text-lg font-semibold">CashCat Pro</h2>
+                                <h2 className="text-lg font-semibold">CashTiger</h2>
                                 {subscriptionStatus?.isActive && <ProBadge />}
                             </div>
 
@@ -207,23 +207,21 @@ export default function Account() {
                                 </div>
                             ) : subscriptionStatus?.isActive ? (
                                 <div className="space-y-2">
-                                    <p className="text-sm text-white/70">You&apos;re on CashCat Pro! Thanks for your support!</p>
+                                    <p className="text-sm text-white/70">You&apos;re on CashTiger! Thanks for your support!</p>
                                     {subscriptionStatus.renewsAt && (
                                         <p className="text-xs text-white/40">
                                             Renews on {new Date(subscriptionStatus.renewsAt).toLocaleDateString()}
                                         </p>
                                     )}
-                                    <p className="text-xs text-white/40">
-                                        Manage in the{' '}
-                                        <a
-                                            href="https://app.lemonsqueezy.com/my-orders"
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="text-green hover:underline"
-                                        >
-                                            Lemon Squeezy portal
-                                        </a>.
-                                    </p>
+                                    {subscriptionStatus.endsAt && <p className="text-xs text-white/60">
+                                        Access ends on {new Date(subscriptionStatus.endsAt).toLocaleDateString()}
+                                    </p>}
+                                    {subscriptionStatus.provider && !isNative && (
+                                        <a className="text-sm text-green hover:underline" target="_blank" rel="noopener noreferrer"
+                                            href={subscriptionStatus.provider === 'stripe' ? 'https://link.com' : 'https://app.lemonsqueezy.com/my-orders'}>
+                                            Manage subscription with {subscriptionStatus.provider === 'stripe' ? 'Link' : 'Lemon Squeezy'}
+                                        </a>
+                                    )}
                                 </div>
                             ) : isNative ? (
                                 <div className="space-y-1.5">
@@ -236,7 +234,7 @@ export default function Account() {
                                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                                     <div className="min-w-0">
                                         <p className="text-sm text-white/70 mb-1">
-                                            Unlock advanced analytics and more with CashCat Pro.
+                                            Unlock advanced analytics and more with CashTiger.
                                         </p>
                                         <ul className="text-sm text-white/60 space-y-1">
                                             {['Money Flow Diagram', 'Advanced spending insights', 'More features coming soon'].map(f => (

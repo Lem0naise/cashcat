@@ -1,36 +1,25 @@
 'use server';
 
 import { createClient } from '@/app/utils/supabase/server';
-import { createCheckoutUrl } from '@/lib/lemonsqueezy';
+import { checkoutLink, type Plan } from '@/lib/cashtiger';
+import { checkSubscription } from '@/lib/subscription';
 
 export type CheckoutResult =
     | { success: true; checkoutUrl: string }
     | { success: false; error: string };
 
-/**
- * Server Action: creates a Lemon Squeezy checkout URL for the current user.
- * Call from a client component; redirect the browser to the returned URL.
- */
-export async function createCheckoutAction(): Promise<CheckoutResult> {
+export async function createCheckoutAction(plan: Plan): Promise<CheckoutResult> {
     const supabase = await createClient();
-
-    const {
-        data: { user },
-        error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-        return { success: false, error: 'You must be logged in to upgrade.' };
-    }
-
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: 'Sign in to upgrade.' };
+    if (plan !== 'month' && plan !== 'year') return { success: false, error: 'Choose a billing period.' };
     try {
-        const { checkoutUrl } = await createCheckoutUrl(user.id, user.email);
-        return { success: true, checkoutUrl };
+        if ((await checkSubscription(user.id, true)).isActive) {
+            return { success: false, error: 'You already have premium access.' };
+        }
+        return { success: true, checkoutUrl: await checkoutLink(user.id, plan) };
     } catch (err) {
-        console.error('[createCheckoutAction]', err);
-        return {
-            success: false,
-            error: err instanceof Error ? err.message : 'Failed to create checkout. Please try again.',
-        };
+        console.error('CashTiger checkout unavailable', err instanceof Error ? err.name : 'Unknown error');
+        return { success: false, error: 'Checkout is unavailable. Please try again later.' };
     }
 }

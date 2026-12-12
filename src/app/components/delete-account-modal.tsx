@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Database } from '@/types/supabase';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 type DeleteAccountModalProps = {
     isOpen: boolean;
@@ -109,14 +109,12 @@ export default function DeleteAccountModal({ isOpen, onClose, onAccountDeleted }
                 error: 'Failed to delete account - please contact support.'
             });
 
-            posthog.capture('account_deleted');
-            posthog.reset();
+            trackEvent('account_deleted');
 
             // Account deletion successful
             setTimeout(onAccountDeleted, 500);
 
         } catch (error) {
-            posthog.captureException(error);
             console.error('Error deleting account:', error);
             setConfirmDelete(false); // Reset confirmation on error
         } finally {

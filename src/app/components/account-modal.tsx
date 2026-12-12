@@ -417,7 +417,7 @@ export default function AccountModal({ isOpen, onClose, onAccountsUpdated, onRea
                                         <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
                                     </svg>
                                     {accounts.length >= FREE_ACCOUNT_LIMIT
-                                        ? `Free plan limit reached (${FREE_ACCOUNT_LIMIT}/${FREE_ACCOUNT_LIMIT} accounts). Upgrade to Pro for unlimited.`
+                                        ? `Free plan limit reached (${FREE_ACCOUNT_LIMIT}/${FREE_ACCOUNT_LIMIT} accounts). Upgrade to CashTiger for unlimited.`
                                         : `${FREE_ACCOUNT_LIMIT - accounts.length} of ${FREE_ACCOUNT_LIMIT} free accounts remaining`
                                     }
                                 </div>
@@ -441,7 +441,7 @@ export default function AccountModal({ isOpen, onClose, onAccountsUpdated, onRea
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="shrink-0">
                                             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
                                         </svg>
-                                        Add Account — Pro Required
+                                        CashTiger required to add more accounts
                                     </>
                                 ) : (
                                     <>
@@ -521,7 +521,7 @@ export default function AccountModal({ isOpen, onClose, onAccountsUpdated, onRea
                 >
                     <ProGateOverlay
                         featureName="Unlimited Accounts"
-                        featureDescription={`Free accounts are limited to ${FREE_ACCOUNT_LIMIT} bank accounts. Upgrade to Pro for unlimited accounts.`}
+                        featureDescription={`Free accounts are limited to ${FREE_ACCOUNT_LIMIT} bank accounts. Upgrade to CashTiger for unlimited accounts.`}
                         dismissible
                         onClose={() => setShowAccountProGate(false)}
                     />

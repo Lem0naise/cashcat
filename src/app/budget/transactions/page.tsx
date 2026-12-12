@@ -20,9 +20,7 @@ import { useTransactions, TransactionWithDetails } from '../../hooks/useTransact
 import { useTransfers } from '../../hooks/useTransfers';
 import { useCreateTransfer, useUpdateTransfer, useDeleteTransfer } from '../../hooks/useTransfers';
 import type { TransferWithAccounts } from '@/types/supabase';
-import { useSubscription } from '@/hooks/useSubscription';
-import { useUsage, FREE_IMPORT_LIMIT, FREE_EXPORT_LIMIT } from '../../hooks/useUsage';
-import { ProGateOverlay } from '../../components/pro-gate-overlay';
+import { trackEvent } from '@/lib/analytics';
 
 import { useCreateTransaction } from '../../hooks/useCreateTransaction';
 import { useUpdateTransaction } from '../../hooks/useUpdateTransaction';
@@ -35,6 +33,8 @@ import SwipeableRow from '../../components/swipeable-row';
 import MascotMessage from '../../components/mascot-message';
 import RecurringModal from '../../components/recurring-modal';
 import { usePostRecurringOccurrences, useRecurringTransactions } from '../../hooks/useRecurring';
+import { activityPage } from '../../utils/activity-page';
+import ReviewQueue from '../../components/review-queue';
 import { createClient } from '../../utils/supabase';
 
 // Combined type for displaying both transactions and transfers
@@ -80,7 +80,8 @@ export default function Transactions() {
     const [showBulkEdit, setShowBulkEdit] = useState(false);
     const [bulkEditUncategorised, setBulkEditUncategorised] = useState(false);
     const [showRecurringModal, setShowRecurringModal] = useState(false);
-    const [filterNeedsReview, setFilterNeedsReview] = useState(false);
+    const [reviewOpen, setReviewOpen] = useState(false);
+    useEffect(() => setVisibleCount(50), [searchQuery, selectedAccountId]);
     const [markingReviewed, setMarkingReviewed] = useState(false);
     const { data: recurringSchedules = [] } = useRecurringTransactions();
     const postRecurringMutation = usePostRecurringOccurrences();
@@ -151,10 +152,6 @@ export default function Transactions() {
     const mobileSearchRef = useRef<HTMLInputElement>(null);
     const quickAddAmountRef = useRef<HTMLInputElement>(null);
     const desktopMenuRef = useRef<HTMLDivElement>(null);
-
-    const { subscription } = useSubscription();
-    const { importCount, exportCount } = useUsage();
-    const [showProGate, setShowProGate] = useState<'import' | 'export' | null>(null);
 
     const handleOpenImport = () => {
         setShowImportModal(true);
@@ -286,11 +283,6 @@ export default function Transactions() {
     const filteredTransactions = transactions.filter(transaction => {
         // Account filter
         if (selectedAccountId && transaction.account_id !== selectedAccountId) {
-            return false;
-        }
-
-        // Needs review filter (for AI/MCP-logged entries)
-        if (filterNeedsReview && !(transaction as any).needs_review) {
             return false;
         }
 
@@ -624,6 +616,9 @@ export default function Transactions() {
         return sortedMonthGroups;
     };
 
+    const activityCount = filteredTransactions.length + filteredTransfers.length;
+    const months = groupTransactionsByMonth(filteredTransactions, filteredTransfers, selectedAccountId);
+
     return (
         <ProtectedRoute>
             {contextMenuPortal}
@@ -676,24 +671,6 @@ export default function Transactions() {
                     }
                 }}
             />
-            {/* Pro Gate Overlay for import/export limits */}
-            {showProGate && (
-                <div
-                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4 py-8 font-[family-name:var(--font-suse)]"
-                    onClick={(e) => { if (e.target === e.currentTarget) setShowProGate(null); }}
-                >
-                    <ProGateOverlay
-                        featureName={showProGate === 'import' ? 'Unlimited Imports' : 'Unlimited Exports'}
-                        featureDescription={
-                            showProGate === 'import'
-                                ? `You've used your ${FREE_IMPORT_LIMIT} free imports. Upgrade to CashCat Pro for unlimited CSV imports.`
-                                : `You've used your ${FREE_EXPORT_LIMIT} free exports. Upgrade to CashCat Pro for unlimited data exports.`
-                        }
-                        dismissible={true}
-                        onClose={() => setShowProGate(null)}
-                    />
-                </div>
-            )}
             <div className="min-h-screen bg-background font-[family-name:var(--font-suse)]">
                 <Toaster
                     containerClassName='mb-[15dvh]'
@@ -1151,27 +1128,26 @@ export default function Transactions() {
                         {/* AI / MCP Review Banner */}
                         {(() => {
                             const reviewCount = transactions.filter(t => (t as any).needs_review === true).length;
-                            if (reviewCount === 0 && !filterNeedsReview) return null;
+                            if (reviewCount === 0 && !reviewOpen) return null;
                             return (
                                 <div className="rounded-lg bg-green/10 border border-green/25 border-b-4 border-b-green/50 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 p-3 md:p-4 mb-3 md:mb-4">
                                     <div>
                                         <p className="text-sm font-semibold text-green">
-                                            {reviewCount} AI-logged transaction{reviewCount === 1 ? '' : 's'} waiting for review
+                                            {reviewCount} transaction{reviewCount === 1 ? '' : 's'} waiting for review
                                         </p>
                                         <p className="text-xs text-white/60">
-                                            Added via MCP. Double-check categories or clear the review queue.
+                                            Check each category or update matching payments together.
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-2 shrink-0">
                                         <button
-                                            onClick={() => setFilterNeedsReview(prev => !prev)}
-                                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${filterNeedsReview
-                                                ? 'bg-green text-black border-green'
-                                                : 'bg-white/5 hover:bg-white/10 text-white border-white/15'
-                                                }`}
+                                            onClick={() => { setReviewOpen(true); trackEvent('review_started'); }}
+                                            className="px-3 py-2 rounded-lg text-xs font-semibold bg-green text-black"
                                         >
-                                            {filterNeedsReview ? 'Showing Unreviewed' : 'Filter Unreviewed'}
+                                            Start review
                                         </button>
+                                        {reviewOpen && <ReviewQueue rows={transactions.filter(t => t.needs_review)}
+                                            onClose={() => { setReviewOpen(false); void refetchTransactions(); }} />}
                                         {reviewCount > 0 && (
                                             <button
                                                 disabled={markingReviewed}
@@ -1185,7 +1161,8 @@ export default function Transactions() {
                                                         if (error) {
                                                             toast.error('Failed to mark reviewed');
                                                         } else {
-                                                            setFilterNeedsReview(false);
+                                                            trackEvent('mcp_review_queue_cleared', { count: reviewCount });
+                                                            setReviewOpen(false);
                                                             await syncAll();
                                                             toast.success('Marked all as reviewed');
                                                         }
@@ -1232,7 +1209,7 @@ export default function Transactions() {
                             <div className="flex justify-center items-center min-h-[200px]">
                                 <div className="w-6 h-6 border-2 border-green border-t-transparent rounded-full animate-spin" />
                             </div>
-                        ) : filteredTransactions.length === 0 && searchQuery ? (
+                        ) : activityCount === 0 && searchQuery ? (
                             <div className="text-center text-white/60 mt-20">
                                 <Image
                                     src="/magnify.svg"
@@ -1244,7 +1221,7 @@ export default function Transactions() {
                                 <h2 className="text-xl font-semibold mb-2">No matching transactions</h2>
                                 <p className="text-sm">Try adjusting your search terms</p>
                             </div>
-                        ) : transactions.length === 0 ? (
+                        ) : activityCount === 0 ? (
                             <div className="text-center text-white/60 mt-20">
                                 <Image
                                     src="/transactions.svg"
@@ -1258,7 +1235,7 @@ export default function Transactions() {
                             </div>
                         ) : (
                             <div className="space-y-8">
-                                {groupTransactionsByMonth(filteredTransactions.slice(0, visibleCount), filteredTransfers, selectedAccountId).map(monthGroup => (
+                                {activityPage(months, visibleCount).map(monthGroup => (
                                     <div key={monthGroup.monthKey} className={`space-y-4 ${monthGroup.monthKey === 'starting-balance' ? 'mt-8 pt-8 border-t border-white/[.15]' : ''}`}>
                                         {/* Month Header */}
                                         <div className="flex justify-between items-center sticky top-20 md:top-[8.5rem] bg-background z-28 md:pb-1">
@@ -1489,13 +1466,13 @@ export default function Transactions() {
 
 
                         {/* Load More Button - Client Side */}
-                        {visibleCount < filteredTransactions.length && (
+                        {visibleCount < activityCount && (
                             <div className="flex justify-center mt-8 pb-8">
                                 <button
                                     onClick={() => setVisibleCount(prev => prev + 50)}
                                     className="px-6 py-2 bg-white/[.05] hover:bg-white/[.1] rounded-full text-sm font-medium transition-colors"
                                 >
-                                    Load More Transactions
+                                    Load More Transactions ({activityCount - visibleCount} remaining)
                                 </button>
                             </div>
                         )}

@@ -238,7 +238,7 @@ export default function ChartControls({
         >
           <ProGateOverlay
             featureName="Custom Date Ranges"
-            featureDescription="Set any start and end date for your charts and stats with CashCat Pro."
+            featureDescription="Set any start and end date for your charts and stats with CashTiger."
             dismissible={true}
             onClose={() => setShowProGate(false)}
           />

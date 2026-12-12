@@ -1,8 +1,9 @@
 /**
  * Duplicate Detection Utility
- * 
- * Detects potential duplicate transactions when importing CSV data.
- * Uses a combination of date, amount, and vendor similarity to identify duplicates.
+ *
+ * Detects potential duplicate transactions when importing CSV / bank statement data.
+ * Uses a combination of account, exact amount, date tolerance (handling settlement-date
+ * drift of ±1 to ±3 days), and normalized vendor similarity.
  */
 
 import type { MappedTransaction } from './import-formats';
@@ -19,10 +20,14 @@ export type ExistingTransaction = {
 export type DuplicateResult = {
     /** The imported transaction */
     imported: MappedTransaction;
-    /** Whether this is likely a duplicate */
+    /** Whether this is a high-confidence duplicate (safe to auto-skip) */
     isDuplicate: boolean;
+    /** Whether this is a medium-confidence match worth surfacing for review */
+    isPossibleDuplicate: boolean;
     /** Confidence score from 0 to 1 */
     confidence: number;
+    /** Absolute date difference in days between imported and matched transaction */
+    dayDiff?: number;
     /** The matching existing transaction, if found */
     matchedTransaction?: ExistingTransaction;
     /** Reason for the duplicate detection */
@@ -31,45 +36,46 @@ export type DuplicateResult = {
 
 /**
  * Normalize a vendor name for comparison.
- * Strips common noise, lowercases, trims, removes extra spaces.
+ * Strips apostrophes/punctuation, common bank prefixes, reference numbers, and extra spaces.
  */
-function normalizeVendor(vendor: string): string {
+export function normalizeVendor(vendor: string): string {
     return vendor
         .toLowerCase()
         .trim()
-        // Remove common prefixes like "CARD PAYMENT TO" etc.
-        .replace(/^(card payment to|payment to|direct debit to|standing order to|transfer to|transfer from|pos |pos transaction |card |visa |mastercard |debit )/i, '')
+        // Strip apostrophes and smart quotes before tokenization (McDonald's -> mcdonalds, Sainsbury's -> sainsburys)
+        .replace(/['’`]/g, '')
+        // Remove common UK/US bank prefixes
+        .replace(
+            /^(card payment to|payment to|direct debit to|standing order to|faster payment to|faster payment from|transfer to|transfer from|contactless |apple pay |google pay |pos transaction |pos |card |visa |mastercard |debit )/i,
+            ''
+        )
         // Remove reference numbers and dates in the string
         .replace(/\s+on\s+\d{2}\/\d{2}\/\d{4}.*$/i, '')
         .replace(/\s+ref[:\s].*$/i, '')
         // Remove trailing reference codes (common in UK banks)
-        .replace(/\s+[A-Z0-9]{6,}$/i, '')
+        .replace(/\s+[a-z0-9]{6,}$/i, (m) => (/\d/.test(m) ? '' : m))
+        // Normalize remaining punctuation to spaces
+        .replace(/[^a-z0-9\s]/g, ' ')
         // Collapse whitespace
         .replace(/\s+/g, ' ')
         .trim();
 }
 
-/**
- * Calculate similarity between two strings using a simple approach.
- * Returns 0 to 1 where 1 is an exact match.
- */
-function stringSimilarity(a: string, b: string): number {
+function bigramSimilarity(a: string, b: string): number {
     if (a === b) return 1;
     if (!a || !b) return 0;
 
-    const la = a.toLowerCase();
-    const lb = b.toLowerCase();
-
-    if (la === lb) return 1;
-
-    // Check if one contains the other
-    if (la.includes(lb) || lb.includes(la)) {
-        const shorter = Math.min(la.length, lb.length);
-        const longer = Math.max(la.length, lb.length);
+    if (a.includes(b) || b.includes(a)) {
+        const shorter = Math.min(a.length, b.length);
+        const longer = Math.max(a.length, b.length);
+        if (shorter >= 3) {
+            return Math.max(0.75, shorter / longer);
+        }
         return shorter / longer;
     }
 
-    // Simple bigram similarity
+    if (a.length < 2 || b.length < 2) return 0;
+
     const getBigrams = (str: string): Set<string> => {
         const bigrams = new Set<string>();
         for (let i = 0; i < str.length - 1; i++) {
@@ -78,8 +84,8 @@ function stringSimilarity(a: string, b: string): number {
         return bigrams;
     };
 
-    const bigramsA = getBigrams(la);
-    const bigramsB = getBigrams(lb);
+    const bigramsA = getBigrams(a);
+    const bigramsB = getBigrams(b);
 
     let intersection = 0;
     for (const bigram of bigramsA) {
@@ -93,15 +99,42 @@ function stringSimilarity(a: string, b: string): number {
 }
 
 /**
+ * Calculate vendor similarity (0 to 1).
+ * Compares both normalized space-separated tokens and space-stripped compact strings
+ * so "FATFACE" == "Fat Face", "McDonalds" == "McDonald's", "TRADING 212" == "Trading212".
+ */
+export function stringSimilarity(a: string, b: string): number {
+    if (a === b) return 1;
+    if (!a || !b) return 0;
+
+    const la = a.toLowerCase().trim();
+    const lb = b.toLowerCase().trim();
+    if (la === lb) return 1;
+
+    const compactA = la.replace(/\s+/g, '');
+    const compactB = lb.replace(/\s+/g, '');
+    if (compactA && compactA === compactB) return 1;
+
+    return Math.max(bigramSimilarity(la, lb), bigramSimilarity(compactA, compactB));
+}
+
+function dateDiffDays(dateA: string, dateB: string): number {
+    const [yA, mA, dA] = dateA.split('-').map(Number);
+    const [yB, mB, dB] = dateB.split('-').map(Number);
+    const utcA = Date.UTC(yA, mA - 1, dA);
+    const utcB = Date.UTC(yB, mB - 1, dB);
+    return Math.round(Math.abs(utcA - utcB) / 86_400_000);
+}
+
+/**
  * Check imported transactions against existing transactions for duplicates.
- * 
+ *
  * Detection strategy:
- * - Exact match: same date + same amount + similar vendor = very high confidence
- * - Near match: same date + same amount = moderate confidence
- * - Fuzzy match: date within 1 day + same amount + similar vendor = moderate confidence
- * 
- * This handles the case where users import overlapping date ranges
- * (e.g., "last 30 days" CSV every week).
+ * - Exact date + same amount + similar vendor (>= 0.6): very high confidence (0.85–1.0) -> isDuplicate
+ * - Settlement-date shift (within dateTolerance days, e.g. ±3d) + same amount + similar vendor (>= 0.55):
+ *   high confidence (0.72–0.88) -> isDuplicate
+ * - Exact or near date + same amount + different vendor:
+ *   medium confidence (0.42–0.58) -> isPossibleDuplicate (surfaced for review, not auto-skipped)
  */
 export function detectDuplicates(
     imported: MappedTransaction[],
@@ -109,14 +142,17 @@ export function detectDuplicates(
     options?: {
         /** Account ID to scope duplicate detection (null = check all) */
         accountId?: string | null;
-        /** Date tolerance in days for fuzzy matching (default: 1) */
+        /** Date tolerance in days for fuzzy/settlement matching (default: 1) */
         dateTolerance?: number;
-        /** Minimum confidence to flag as duplicate (default: 0.7) */
+        /** Minimum confidence to flag as high-confidence duplicate (default: 0.7) */
         confidenceThreshold?: number;
+        /** Minimum confidence to flag as possible duplicate for dry-run review (default: 0.4) */
+        possibleThreshold?: number;
     }
 ): DuplicateResult[] {
     const dateTolerance = options?.dateTolerance ?? 1;
     const confidenceThreshold = options?.confidenceThreshold ?? 0.7;
+    const possibleThreshold = options?.possibleThreshold ?? 0.4;
 
     // Filter existing transactions by account if specified
     const scopedExisting = options?.accountId
@@ -131,9 +167,7 @@ export function detectDuplicates(
         byDate.get(dateKey)!.push(tx);
     }
 
-    // Get nearby dates for fuzzy matching.
-    // Uses pure date-only arithmetic to avoid UTC vs. local-time shifts that
-    // occur when mixing new Date('YYYY-MM-DD') (UTC) with getDate/setDate (local).
+    // Pure UTC date-only arithmetic to avoid timezone shifts
     const getNearbyDates = (dateStr: string): string[] => {
         const dates: string[] = [dateStr];
         const [year, month, day] = dateStr.split('-').map(Number);
@@ -147,14 +181,14 @@ export function detectDuplicates(
         return dates;
     };
 
-    // Track which existing transactions have already been matched
-    // This prevents a single existing transaction from matching multiple imports
+    // Prevent a single existing transaction from matching multiple high-confidence imports
     const matchedExistingIds = new Set<string>();
 
     return imported.map(imp => {
         let bestMatch: ExistingTransaction | undefined;
         let bestConfidence = 0;
         let bestReason = '';
+        let bestDayDiff: number | undefined;
 
         const nearbyDates = getNearbyDates(imp.date);
         const normalizedImportVendor = normalizeVendor(imp.vendor);
@@ -162,51 +196,60 @@ export function detectDuplicates(
         for (const checkDate of nearbyDates) {
             const candidates = byDate.get(checkDate) || [];
 
-            for (const existing of candidates) {
-                if (matchedExistingIds.has(existing.id)) continue;
+            for (const existingTx of candidates) {
+                if (matchedExistingIds.has(existingTx.id)) continue;
 
-                // Amount must match exactly (or very close for floating point)
-                const amountMatch = Math.abs(existing.amount - imp.amount) < 0.01;
+                // Amount must match within 1p
+                const amountMatch = Math.abs(existingTx.amount - imp.amount) < 0.01;
                 if (!amountMatch) continue;
 
-                const normalizedExistingVendor = normalizeVendor(existing.vendor);
+                const normalizedExistingVendor = normalizeVendor(existingTx.vendor);
                 const vendorSim = stringSimilarity(normalizedImportVendor, normalizedExistingVendor);
-                const isExactDate = checkDate === imp.date;
+                const dayDiff = dateDiffDays(checkDate, imp.date);
+                const isExactDate = dayDiff === 0;
 
                 let confidence = 0;
                 let reason = '';
 
                 if (isExactDate && vendorSim >= 0.6) {
-                    // Same date + same amount + similar vendor = very likely duplicate
-                    confidence = 0.7 + (vendorSim * 0.3);
+                    confidence = 0.75 + vendorSim * 0.25;
                     reason = `Same date, amount, and similar vendor (${Math.round(vendorSim * 100)}% match)`;
+                } else if (!isExactDate && vendorSim >= 0.55) {
+                    // Settlement-date drift (±1..N days) with matching amount & vendor
+                    const dateDecay = Math.min(0.14, dayDiff * 0.035);
+                    confidence = Math.max(0.71, (0.9 - dateDecay) * (0.85 + 0.15 * vendorSim));
+                    reason = `Same amount and similar vendor (${Math.round(vendorSim * 100)}% match), date ${dayDiff}d apart (${existingTx.date} vs ${imp.date})`;
                 } else if (isExactDate) {
-                    // Same date + same amount but different vendor
-                    // This is trickier - could be legitimate different transactions
-                    confidence = 0.5;
-                    reason = `Same date and amount, different vendor`;
-                } else if (vendorSim >= 0.6) {
-                    // Near date + same amount + similar vendor
-                    confidence = 0.4 + (vendorSim * 0.2);
-                    reason = `Similar date (within ${dateTolerance}d), same amount, similar vendor`;
+                    confidence = 0.55;
+                    reason = `Same date and exact amount, different vendor ("${existingTx.vendor}" vs "${imp.vendor}")`;
+                } else {
+                    // Near-date exact amount with different merchant descriptor
+                    confidence = Math.max(0.42, 0.52 - dayDiff * 0.025);
+                    reason = `Exact amount within ${dayDiff}d (${existingTx.date} vs ${imp.date}), different vendor ("${existingTx.vendor}" vs "${imp.vendor}")`;
                 }
 
                 if (confidence > bestConfidence) {
                     bestConfidence = confidence;
-                    bestMatch = existing;
+                    bestMatch = existingTx;
                     bestReason = reason;
+                    bestDayDiff = dayDiff;
                 }
             }
         }
 
-        if (bestMatch && bestConfidence >= confidenceThreshold) {
+        const isDuplicate = bestConfidence >= confidenceThreshold;
+        const isPossibleDuplicate = !isDuplicate && bestConfidence >= possibleThreshold && Boolean(bestMatch);
+
+        if (bestMatch && isDuplicate) {
             matchedExistingIds.add(bestMatch.id);
         }
 
         return {
             imported: imp,
-            isDuplicate: bestConfidence >= confidenceThreshold,
+            isDuplicate,
+            isPossibleDuplicate,
             confidence: bestConfidence,
+            dayDiff: bestDayDiff,
             matchedTransaction: bestMatch,
             reason: bestReason || undefined,
         };
@@ -223,7 +266,6 @@ export function detectInternalDuplicates(transactions: MappedTransaction[]): Set
 
     for (let i = 0; i < transactions.length; i++) {
         const tx = transactions[i];
-        // Create a fingerprint: date + amount + normalized vendor
         const key = `${tx.date}|${tx.amount.toFixed(2)}|${normalizeVendor(tx.vendor)}`;
 
         if (seen.has(key)) {

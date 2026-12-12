@@ -15,7 +15,7 @@ import { useVendors } from '../hooks/useVendors';
 import { useTransactions } from '../hooks/useTransactions';
 import { useAssignments } from '../hooks/useAssignments';
 import { suggestCategory, resolveCategory } from '../utils/vendor-categories';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 type Transaction = Database['public']['Tables']['transactions']['Row'];
 
@@ -444,16 +444,10 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             // Check if editing or creating transfer
             if (transfer && onUpdateTransfer) {
                 onUpdateTransfer(transferData);
-
-                posthog.capture('transfer_updated', {
-                    transfer_data: transferData
-                });
-
+                trackEvent('transfer_updated');
             } else if (onSubmitTransfer) {
                 onSubmitTransfer(transferData);
-                posthog.capture('transfer_added', {
-                    transfer_data: transferData
-                });
+                trackEvent('transfer_added');
             }
         } else if (isSplit && !transaction && type === 'payment' && onSubmitSplit) {
             if (!accountId) return;
@@ -483,7 +477,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                 description: description || undefined,
                 splits: cleanedSplits,
             });
-            posthog.capture('split_transaction_created', { legs: cleanedSplits.length, total: splitSum });
+            trackEvent('split_transaction_created', { legs: cleanedSplits.length });
         } else {
             // Transaction validation and submission
             if (type === 'payment' && !categoryId) return; // Prevent submission if no category selected for payments
@@ -502,11 +496,15 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             onSubmit(transactionData);
 
             if (transaction) {
-                posthog.capture('transaction_updated', transactionData);
+                trackEvent('transaction_updated', {
+                    transaction_type: type,
+                    has_category: Boolean(transactionData.category_id),
+                });
             } else {
-                posthog.capture('transaction_created', {
-                    ...transactionData,
-                    auto_suggested: isCategoryAutoSuggested
+                trackEvent('transaction_created', {
+                    transaction_type: type,
+                    has_category: Boolean(transactionData.category_id),
+                    auto_suggested: isCategoryAutoSuggested,
                 });
             }
         }

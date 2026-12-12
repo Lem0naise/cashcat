@@ -12,7 +12,7 @@ import {
     roundCurrency,
     ServiceError,
 } from './helpers';
-import { listTransactions } from './transactions';
+import { createTransaction, listTransactions } from './transactions';
 import { listTransfers } from './transfers';
 
 function sumNumbers(values: number[]) {
@@ -47,6 +47,13 @@ export async function manageVendor(
             .insert({ user_id: userId, name })
             .select('*')
             .single();
+        if (error?.code === '23505') {
+            // A concurrent import or another spelling may already own this name.
+            const pattern = name.replace(/[\\%_]/g, char => '\\' + char);
+            const { data: existing } = await supabase.from('vendors').select('*')
+                .eq('user_id', userId).ilike('name', pattern).maybeSingle();
+            if (existing) return { created: false, vendor: existing };
+        }
         if (error) throw new ServiceError(400, 'insert_failed', 'Failed to create vendor.', error.message);
         return { created: true, vendor: data };
     }
@@ -149,6 +156,11 @@ export async function reconcileAccount(
         account_name?: string;
         bank_balance: number;
         as_of_date?: string;
+        create_adjustment?: boolean;
+        adjustment_vendor?: string;
+        adjustment_description?: string;
+        adjustment_category_id?: string | null;
+        adjustment_category_name?: string | null;
         dry_run?: boolean;
     }
 ) {
@@ -166,28 +178,83 @@ export async function reconcileAccount(
 
     const accountsWithBal = await listAccounts(userId, { include_balance: true, as_of_date: asOfDate });
     const matched = accountsWithBal.find((a) => a.id === account.id);
-    const cashcatBalance = roundCurrency(Number(matched?.balance ?? 0));
-    const discrepancy = roundCurrency(bankBalance - cashcatBalance);
+    const previousCashcatBalance = roundCurrency(Number(matched?.balance ?? 0));
+    const originalDiscrepancy = roundCurrency(bankBalance - previousCashcatBalance);
+    const shouldAdjust = Boolean(input.create_adjustment) && Math.abs(originalDiscrepancy) >= 0.01;
+
+    const adjustmentType: 'income' | 'payment' = originalDiscrepancy > 0 ? 'income' : 'payment';
+    const adjustmentVendor = (input.adjustment_vendor || 'Balance Adjustment').trim();
+    const adjustmentDescription = (
+        input.adjustment_description ||
+        `Reconciliation adjustment for ${account.name} (bank ${bankBalance.toFixed(2)} vs CashCat ${previousCashcatBalance.toFixed(2)})`
+    ).trim();
+
+    if (input.dry_run) {
+        let adjustmentPreview: Record<string, unknown> | null = null;
+        if (shouldAdjust) {
+            const adjDry = await createTransaction(userId, {
+                amount: Math.abs(originalDiscrepancy),
+                date: asOfDate,
+                vendor: adjustmentVendor,
+                description: adjustmentDescription,
+                type: adjustmentType,
+                account_id: account.id,
+                category_id: input.adjustment_category_id,
+                category_name: input.adjustment_category_name,
+                allow_uncategorized: true,
+                source: 'mcp',
+                needs_review: false,
+                dry_run: true,
+            });
+            adjustmentPreview = (adjDry as any).transaction ?? adjDry;
+        }
+
+        return {
+            dry_run: true,
+            account: { id: account.id, name: account.name },
+            as_of_date: asOfDate,
+            bank_balance: bankBalance,
+            cashcat_balance: previousCashcatBalance,
+            discrepancy: originalDiscrepancy,
+            is_matched: shouldAdjust ? true : Math.abs(originalDiscrepancy) < 0.01,
+            ...(shouldAdjust
+                ? {
+                    projected_cashcat_balance: bankBalance,
+                    adjustment_preview: adjustmentPreview,
+                }
+                : {}),
+        };
+    }
+
+    let adjustmentTransaction: Record<string, unknown> | null = null;
+    if (shouldAdjust) {
+        const adjResult = await createTransaction(userId, {
+            amount: Math.abs(originalDiscrepancy),
+            date: asOfDate,
+            vendor: adjustmentVendor,
+            description: adjustmentDescription,
+            type: adjustmentType,
+            account_id: account.id,
+            category_id: input.adjustment_category_id,
+            category_name: input.adjustment_category_name,
+            allow_uncategorized: true,
+            source: 'mcp',
+            needs_review: false,
+            dry_run: false,
+        });
+        adjustmentTransaction = (adjResult as any).transaction ?? null;
+    }
+
+    const finalCashcatBalance = shouldAdjust ? bankBalance : previousCashcatBalance;
+    const finalDiscrepancy = roundCurrency(bankBalance - finalCashcatBalance);
 
     const payload = {
         user_id: userId,
         account_id: account.id,
         reconciled_at: new Date().toISOString(),
         bank_balance: bankBalance,
-        cashcat_balance: cashcatBalance,
+        cashcat_balance: finalCashcatBalance,
     };
-
-    if (input.dry_run) {
-        return {
-            dry_run: true,
-            account: { id: account.id, name: account.name },
-            as_of_date: asOfDate,
-            bank_balance: bankBalance,
-            cashcat_balance: cashcatBalance,
-            discrepancy,
-            is_matched: Math.abs(discrepancy) < 0.01,
-        };
-    }
 
     const supabase = getAdminClient();
     const { data, error } = await (supabase.from('bank_reconciliations') as any)
@@ -202,9 +269,12 @@ export async function reconcileAccount(
         account: { id: account.id, name: account.name },
         as_of_date: asOfDate,
         bank_balance: bankBalance,
-        cashcat_balance: cashcatBalance,
-        discrepancy,
-        is_matched: Math.abs(discrepancy) < 0.01,
+        cashcat_balance: finalCashcatBalance,
+        previous_cashcat_balance: previousCashcatBalance,
+        discrepancy: finalDiscrepancy,
+        original_discrepancy: originalDiscrepancy,
+        is_matched: Math.abs(finalDiscrepancy) < 0.01,
+        ...(adjustmentTransaction ? { adjustment_transaction: adjustmentTransaction } : {}),
         reconciliation: data,
     };
 }

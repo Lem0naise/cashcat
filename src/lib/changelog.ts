@@ -22,6 +22,32 @@ export const changelog: Major[] = [
         version: "0",
         minors: [
             {
+                version: "15",
+                patches: [
+                    {
+                        version: "0.15.0",
+                        date: "December 12, 2026",
+                        description: "CashCat goes MCP-first: connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code directly to your budget with full read & write parity.",
+                        features: [
+                            "Free read & write Streamable HTTP MCP server (/api/mcp) with tools, prompts, and live resources",
+                            "One-click OAuth 2.1 auto-discovery for Claude Mobile, Claude Web, and ChatGPT plus scoped Personal API Keys",
+                            "New Connect AI hub (/connect) with copy-ready configs, prompt templates, and Apple Pay / Android MacroDroid auto-log guides",
+                            "Guided Review Queue for MCP and auto-logged transactions with optional corrections for matching payments",
+                            "Recurring & scheduled transactions (UI, REST API, and MCP) with skip-next and idempotent auto-posting",
+                            "Multi-category split receipts across the UI, REST API, and MCP",
+                            "Upgraded bulk statement import: up to 1,000 rows per batch, ±3-day settlement duplicate detection, internal transfer detection, uncategorized fallback, and idempotency keys",
+                            "Free unlimited CSV and JSON imports & exports (removed free-tier limits)",
+                            "Account reconciliation balance adjustments for investment and savings accounts",
+                        ],
+                        bugfixes: [
+                            "Fixed duplicate detection confidence scoring for bank settlement dates shifted by 1 to 3 days",
+                            "Paginated account balance queries past 1,000 transactions so high-volume accounts stay accurate",
+                            "Normalized all cashcat_get MCP responses to use the data field",
+                        ]
+                    }
+                ]
+            },
+            {
                 version: "14",
                 patches: [
                     {

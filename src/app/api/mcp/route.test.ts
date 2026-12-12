@@ -16,6 +16,7 @@ describe('MCP & OAuth 2.1 HTTP routes', () => {
         const wwwAuth = res.headers.get('www-authenticate');
         expect(wwwAuth).toContain('Bearer');
         expect(wwwAuth).toContain('resource_metadata="https://cashcat.app/.well-known/oauth-protected-resource"');
+        expect(wwwAuth).toContain('scope="openid profile email"');
     });
 
     it('returns Streamable HTTP metadata on GET /api/mcp and 405 on SSE-only Accept', async () => {
@@ -56,7 +57,8 @@ describe('MCP & OAuth 2.1 HTTP routes', () => {
         const body = await res.json();
         expect(body.resource).toBe('https://cashcat.app/api/mcp');
         expect(body.bearer_methods_supported).toContain('header');
-        expect(body.scopes_supported).toContain('mcp:read');
-        expect(body.scopes_supported).toContain('mcp:write');
+        expect(body.scopes_supported).toContain('openid');
+        expect(body.scopes_supported).toContain('email');
+        expect(body.scopes_supported).toContain('offline_access');
     });
 });

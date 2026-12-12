@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Logo from '@/app/components/logo';
 import { createClient } from '@/app/utils/supabase';
+import { trackEvent } from '@/lib/analytics';
 import type { OAuthAuthorizationDetails } from '@supabase/supabase-js';
 
 type ConsentState =
@@ -25,6 +26,10 @@ const SCOPE_DESCRIPTIONS: Record<string, { title: string; description: string }>
     email: {
         title: 'Email address',
         description: 'View the email address associated with your CashCat account.',
+    },
+    offline_access: {
+        title: 'Stay connected',
+        description: 'Refresh access automatically so you do not have to re-approve on every session.',
     },
     'mcp:read': {
         title: 'Read your budget & transactions',
@@ -125,6 +130,7 @@ export default function OAuthConsentClient() {
                 return;
             }
 
+            trackEvent(action === 'approve' ? 'oauth_consent_approved' : 'oauth_consent_denied');
             window.location.href = response.data.redirect_url;
         } catch (err) {
             setState({
@@ -142,7 +148,11 @@ export default function OAuthConsentClient() {
                 .filter(Boolean)
             : [];
 
-    const effectiveScopes = scopes.length > 0 ? scopes : ['mcp:read', 'mcp:write'];
+    const effectiveScopes = scopes.length > 0 ? scopes : ['openid', 'profile', 'email'];
+    const includesExplicitMcpScope = effectiveScopes.includes('mcp:read') || effectiveScopes.includes('mcp:write');
+    const displayScopes = includesExplicitMcpScope
+        ? effectiveScopes
+        : [...effectiveScopes, 'mcp:read', 'mcp:write'];
 
     return (
         <div className="min-h-screen bg-background text-white flex flex-col items-center justify-center p-4 font-[family-name:var(--font-suse)]">
@@ -221,7 +231,7 @@ export default function OAuthConsentClient() {
                                     Permissions Requested
                                 </h2>
                                 <ul className="space-y-2.5">
-                                    {effectiveScopes.map((scope) => {
+                                    {displayScopes.map((scope) => {
                                         const info = SCOPE_DESCRIPTIONS[scope] || {
                                             title: scope,
                                             description: 'Requested OAuth scope.',

@@ -1,9 +1,9 @@
 'use client';
 
-import { useTransition } from 'react';
+import { useState, useTransition } from 'react';
 import { createCheckoutAction } from '@/app/actions/subscription';
 import toast from 'react-hot-toast';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 interface UpgradeButtonProps {
     className?: string;
@@ -12,29 +12,40 @@ interface UpgradeButtonProps {
 
 /**
  * UpgradeButton — calls the checkout server action and redirects the browser
- * to the Lemon Squeezy checkout page.
+ * to the Stripe checkout page.
  */
 export function UpgradeButton({
     className = '',
-    label = 'Upgrade to Pro',
+    label = 'Upgrade to CashTiger',
 }: UpgradeButtonProps) {
+    const [plan, setPlan] = useState<'month' | 'year'>('month');
     const [isPending, startTransition] = useTransition();
 
     const handleUpgrade = () => {
-        posthog.capture('upgrade_clicked', { label });
+        trackEvent('upgrade_clicked', { plan });
         startTransition(async () => {
-            const result = await createCheckoutAction();
+            const result = await createCheckoutAction(plan);
             if (result.success) {
                 window.location.href = result.checkoutUrl;
             } else {
-                posthog.captureException(new Error(result.error ?? 'Checkout creation failed'));
+                trackEvent('checkout_failed', { plan });
                 toast.error(result.error ?? 'Something went wrong. Please try again.');
             }
         });
     };
 
     return (
-        <button
+        <div className="w-full space-y-2">
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1" role="group" aria-label="Billing period">
+                {(['month', 'year'] as const).map(period => (
+                    <button key={period} type="button" aria-pressed={period === plan} disabled={isPending}
+                        onClick={() => { setPlan(period); trackEvent('billing_period_selected', { period }); }}
+                        className={`rounded-lg px-3 py-2 text-sm ${period === plan ? 'bg-white/15 text-white' : 'text-white/60'}`}>
+                        {period === 'month' ? '£2.99 monthly' : '£29.99 yearly'}
+                    </button>
+                ))}
+            </div>
+        <button type="button"
             onClick={handleUpgrade}
             disabled={isPending}
             className={`relative inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200
@@ -64,5 +75,6 @@ export function UpgradeButton({
                 </>
             )}
         </button>
+        </div>
     );
 }

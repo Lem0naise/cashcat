@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { trackEvent } from '@/lib/analytics';
 
 interface DemoTx {
     id: string;
@@ -55,6 +56,7 @@ export function LandingLivePreview() {
 
     const handleSimulateSplitReceipt = () => {
         if (receiptSimulated) return;
+        trackEvent('landing_preview_split_simulated');
         setReceiptSimulated(true);
         setGroceriesSpent((s) => Math.round((s + 35.0) * 100) / 100);
         setHouseholdSpent((s) => Math.round((s + 13.0) * 100) / 100);
@@ -82,6 +84,7 @@ export function LandingLivePreview() {
     };
 
     const handleMarkAllReviewed = () => {
+        trackEvent('landing_preview_review_cleared');
         setTxs((prev) => prev.map((t) => ({ ...t, needsReview: false })));
     };
 
@@ -99,7 +102,10 @@ export function LandingLivePreview() {
                 <div className="px-4 sm:px-6 py-3.5 bg-black/40 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-1.5 bg-white/[.04] p-1 rounded-xl border border-white/10 self-start">
                         <button
-                            onClick={() => setTab('budget')}
+                            onClick={() => {
+                                setTab('budget');
+                                trackEvent('landing_preview_tab', { tab: 'budget' });
+                            }}
                             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                                 tab === 'budget' ? 'bg-green text-black' : 'text-white/65 hover:text-white'
                             }`}
@@ -107,7 +113,10 @@ export function LandingLivePreview() {
                             Budget
                         </button>
                         <button
-                            onClick={() => setTab('transactions')}
+                            onClick={() => {
+                                setTab('transactions');
+                                trackEvent('landing_preview_tab', { tab: 'transactions' });
+                            }}
                             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
                                 tab === 'transactions' ? 'bg-green text-black' : 'text-white/65 hover:text-white'
                             }`}
@@ -199,13 +208,19 @@ export function LandingLivePreview() {
                                                 <span className="text-[11px] text-white/45">Adjust assignment</span>
                                                 <div className="flex gap-1.5">
                                                     <button
-                                                        onClick={() => setGroceriesAssigned((v) => Math.max(0, v - 10))}
+                                                        onClick={() => {
+                                                            setGroceriesAssigned((v) => Math.max(0, v - 10));
+                                                            trackEvent('landing_preview_budget_adjusted', { delta: -10 });
+                                                        }}
                                                         className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
                                                     >
                                                         -£10
                                                     </button>
                                                     <button
-                                                        onClick={() => setGroceriesAssigned((v) => v + 10)}
+                                                        onClick={() => {
+                                                            setGroceriesAssigned((v) => v + 10);
+                                                            trackEvent('landing_preview_budget_adjusted', { delta: 10 });
+                                                        }}
                                                         className="px-2.5 py-1 rounded bg-green/20 hover:bg-green/30 text-xs font-bold text-green"
                                                     >
                                                         +£10

@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { Capacitor } from '@capacitor/core';
 import { UpgradeButton } from './upgrade-button';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 import { useEffect } from 'react';
 
 interface ProGateOverlayProps {
@@ -32,11 +32,11 @@ export function ProGateOverlay({ featureName, featureDescription, dismissible = 
     const isNative = Capacitor.isNativePlatform();
 
     useEffect(() => {
-        posthog.capture('pro_gate_shown', { featureName, dismissible, isNative });
+        trackEvent('pro_gate_shown', { feature: featureName, dismissible, is_native: isNative });
     }, [featureName, dismissible, isNative]);
 
     const handleClose = () => {
-        posthog.capture('pro_gate_dismissed', { featureName });
+        trackEvent('pro_gate_dismissed', { feature: featureName });
         onClose?.();
     };
 
@@ -74,7 +74,7 @@ export function ProGateOverlay({ featureName, featureDescription, dismissible = 
                 {/* Heading */}
                 <div className="flex flex-col items-center gap-1.5">
                     <span className="text-xs font-semibold tracking-[.14em] uppercase text-green/80">
-                        CashCat Pro
+                        CashTiger
                     </span>
                     <h2 className="text-2xl font-bold tracking-tight text-white leading-tight">
                         Unlock {featureName}
@@ -101,7 +101,7 @@ export function ProGateOverlay({ featureName, featureDescription, dismissible = 
                 {/* Pricing hook */}
                 <div className="w-full bg-green/[.08] border border-green/20 rounded-xl px-4 py-3 text-center">
                     <p className="text-green font-semibold text-base">Less than a coffee a month</p>
-                    <p className="text-white/50 text-xs mt-0.5">Even less with yearly or lifetime plans</p>
+                    <p className="text-white/50 text-xs mt-0.5">Save £5.89 a year with annual billing</p>
                 </div>
 
                 {isNative ? (

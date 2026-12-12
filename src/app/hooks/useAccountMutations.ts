@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/app/utils/supabase';
 import type { Database } from '@/types/supabase';
 import { useAuthUserId, getCachedUserId } from './useAuthUserId';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 type Account = Database['public']['Tables']['accounts']['Row'];
 
@@ -57,7 +57,7 @@ export const useCreateAccount = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['accounts', userId] });
             queryClient.invalidateQueries({ queryKey: ['transactions', userId] });
-            posthog.capture('account_created');
+            trackEvent('account_created');
         },
     });
 };
@@ -102,7 +102,7 @@ export const useUpdateAccount = () => {
             queryClient.invalidateQueries({ queryKey: ['accounts', userId] });
         },
         onSuccess: () => {
-            posthog.capture('account_updated');
+            trackEvent('account_updated');
         },
     });
 };
@@ -143,7 +143,7 @@ export const useDeleteAccount = () => {
             queryClient.invalidateQueries({ queryKey: ['transactions', userId] });
         },
         onSuccess: () => {
-            posthog.capture('account_deleted');
+            trackEvent('account_deleted');
         },
     });
 };
@@ -195,7 +195,7 @@ export const useSetDefaultAccount = () => {
             queryClient.invalidateQueries({ queryKey: ['accounts', userId] });
         },
         onSuccess: () => {
-            posthog.capture('account_default_set');
+            trackEvent('account_default_set');
         },
     });
 };

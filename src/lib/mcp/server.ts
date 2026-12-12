@@ -1,4 +1,5 @@
 import { hasScope, type AuthResult, type McpScope } from '@/lib/auth-api';
+import { trackServerEvent } from '@/lib/analytics';
 import {
     assignBudget,
     bulkCreateTransactions,
@@ -125,7 +126,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     {
         name: 'cashcat_financial_overview',
         description:
-            'Get a complete monthly budget & financial snapshot: currency, net worth, accounts, budget totals, overspent categories, top spending categories, cashflow, recent transactions/transfers, monthly note, and count of transactions needing review.',
+            'Get a complete monthly budget & financial snapshot: currency, net worth, accounts (including balance, latest_transaction_date, and transaction_count per account), budget totals, overspent categories, top spending categories, cashflow, recent transactions/transfers, monthly note, and count of transactions needing review.',
         requiredScope: 'mcp:read',
         annotations: {
             title: 'Financial Overview',
@@ -277,43 +278,53 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             category_name: asString(q.category_name),
                         }),
                     };
-                case 'transactions':
+                case 'transactions': {
+                    const res = await listTransactions(auth.userId, {
+                        month: asString(q.month),
+                        start_date: asString(q.start_date),
+                        end_date: asString(q.end_date),
+                        category_id: asString(q.category_id),
+                        category_name: asString(q.category_name),
+                        account_id: asString(q.account_id),
+                        account_name: asString(q.account_name),
+                        vendor: asString(q.vendor),
+                        description_contains: asString(q.description_contains),
+                        type: asString(q.type) as any,
+                        source: asString(q.source) as any,
+                        needs_review: asBoolean(q.needs_review),
+                        amount_min: asNumber(q.amount_min),
+                        amount_max: asNumber(q.amount_max),
+                        sort: asString(q.sort) as any,
+                        order: asString(q.order) as any,
+                        limit: asNumber(q.limit),
+                        offset: asNumber(q.offset),
+                    });
                     return {
                         endpoint,
-                        ...(await listTransactions(auth.userId, {
-                            month: asString(q.month),
-                            start_date: asString(q.start_date),
-                            end_date: asString(q.end_date),
-                            category_id: asString(q.category_id),
-                            category_name: asString(q.category_name),
-                            account_id: asString(q.account_id),
-                            account_name: asString(q.account_name),
-                            vendor: asString(q.vendor),
-                            description_contains: asString(q.description_contains),
-                            type: asString(q.type) as any,
-                            source: asString(q.source) as any,
-                            needs_review: asBoolean(q.needs_review),
-                            amount_min: asNumber(q.amount_min),
-                            amount_max: asNumber(q.amount_max),
-                            sort: asString(q.sort) as any,
-                            order: asString(q.order) as any,
-                            limit: asNumber(q.limit),
-                            offset: asNumber(q.offset),
-                        })),
+                        data: res.transactions,
+                        total: res.total,
+                        limit: res.limit,
+                        offset: res.offset,
                     };
-                case 'transfers':
+                }
+                case 'transfers': {
+                    const res = await listTransfers(auth.userId, {
+                        month: asString(q.month),
+                        start_date: asString(q.start_date),
+                        end_date: asString(q.end_date),
+                        account_id: asString(q.account_id),
+                        account_name: asString(q.account_name),
+                        limit: asNumber(q.limit),
+                        offset: asNumber(q.offset),
+                    });
                     return {
                         endpoint,
-                        ...(await listTransfers(auth.userId, {
-                            month: asString(q.month),
-                            start_date: asString(q.start_date),
-                            end_date: asString(q.end_date),
-                            account_id: asString(q.account_id),
-                            account_name: asString(q.account_name),
-                            limit: asNumber(q.limit),
-                            offset: asNumber(q.offset),
-                        })),
+                        data: res.transfers,
+                        total: res.total,
+                        limit: res.limit,
+                        offset: res.offset,
                     };
+                }
                 case 'recurring':
                     return {
                         endpoint,
@@ -414,8 +425,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                     },
                 },
                 needs_review: { type: 'boolean', description: 'Flag transaction for quick user review in CashCat UI (default true for MCP).' },
+                allow_uncategorized: { type: 'boolean', default: false, description: 'If true, allows logging a payment with category_id=null (flagged for review) when no category matches.' },
                 idempotency_key: { type: 'string', description: 'Optional unique key to prevent accidental double-logging on retries.' },
                 skip_if_duplicate: { type: 'boolean', default: false, description: 'If true, skips insert when a likely duplicate exists.' },
+                date_tolerance_days: { type: 'integer', minimum: 0, maximum: 14, default: 3, description: 'Day tolerance (±N days) for duplicate checking to handle bank settlement lag (default 3).' },
                 dry_run: { type: 'boolean', default: false, description: 'If true, validates and checks duplicates without inserting.' },
             },
         },
@@ -432,8 +445,10 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 account_name: asString(args.account_name),
                 splits: Array.isArray(args.splits) ? (args.splits as any[]) : undefined,
                 needs_review: asBoolean(args.needs_review),
+                allow_uncategorized: asBoolean(args.allow_uncategorized),
                 idempotency_key: asString(args.idempotency_key),
                 skip_if_duplicate: asBoolean(args.skip_if_duplicate),
+                date_tolerance_days: asNumber(args.date_tolerance_days),
                 dry_run: asBoolean(args.dry_run),
                 source: 'mcp',
             }),
@@ -441,7 +456,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     {
         name: 'cashcat_bulk_create_transactions',
         description:
-            'Batch import up to 200 transactions (ideal for bank statement PDFs, screenshots, or multi-item receipts). Automatically runs duplicate detection against existing CashCat transactions, supports auto-categorization, and supports dry_run preview.',
+            'Batch import up to 1,000 transactions (ideal for full-year CSV bank exports, statement PDFs, screenshots, or multi-item receipts). Automatically runs per-account duplicate detection with ±3-day settlement date tolerance and relaxed vendor matching (surfacing high-confidence duplicates and medium-confidence possible_duplicates), allows unmapped vendors to import as uncategorized when needs_review/allow_uncategorized is true, detects likely internal transfers between the user\'s own CashCat accounts (suggested_transfers), and supports explicit type="transfer" rows and dry_run previews.',
         requiredScope: 'mcp:write',
         annotations: {
             title: 'Bulk Import Transactions',
@@ -458,7 +473,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 transactions: {
                     type: 'array',
                     minItems: 1,
-                    maxItems: 200,
+                    maxItems: 1000,
                     items: {
                         type: 'object',
                         required: ['amount', 'date', 'vendor'],
@@ -467,18 +482,24 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             date: { type: 'string', description: 'YYYY-MM-DD' },
                             vendor: { type: 'string' },
                             description: { type: 'string' },
-                            type: { type: 'string', enum: ['payment', 'income', 'starting'], default: 'payment' },
+                            type: { type: 'string', enum: ['payment', 'income', 'starting', 'transfer'], default: 'payment' },
                             category_name: { type: 'string' },
                             category_id: { type: 'string' },
                             account_name: { type: 'string' },
                             account_id: { type: 'string' },
+                            to_account_name: { type: 'string', description: 'Destination/counterparty account name when type="transfer".' },
+                            to_account_id: { type: 'string', description: 'Destination/counterparty account UUID when type="transfer".' },
                         },
                     },
                 },
                 default_account_name: { type: 'string', description: 'Fallback account name for items without account specified.' },
                 default_account_id: { type: 'string', description: 'Fallback account UUID.' },
                 skip_duplicates: { type: 'boolean', default: true },
+                date_tolerance_days: { type: 'integer', minimum: 0, maximum: 14, default: 3, description: 'Day tolerance (±N days) for duplicate detection to catch bank settlement-date drift (default 3).' },
                 auto_categorize: { type: 'boolean', default: true },
+                allow_uncategorized: { type: 'boolean', description: 'Allow unmapped payment vendors to import with category_id=null and needs_review=true instead of failing (defaults to needs_review, i.e. true).' },
+                auto_convert_transfers: { type: 'boolean', default: false, description: 'If true, rows detected as internal transfers between your own CashCat accounts are automatically inserted into transfers instead of transactions.' },
+                idempotency_key: { type: 'string', description: 'Reuse this key only for an identical retry, with rows in the original order. Use a new key for each new batch.' },
                 needs_review: { type: 'boolean', default: true },
                 dry_run: { type: 'boolean', default: false },
             },
@@ -489,7 +510,11 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 default_account_id: asString(args.default_account_id),
                 default_account_name: asString(args.default_account_name),
                 skip_duplicates: asBoolean(args.skip_duplicates),
+                date_tolerance_days: asNumber(args.date_tolerance_days),
                 auto_categorize: asBoolean(args.auto_categorize),
+                allow_uncategorized: asBoolean(args.allow_uncategorized),
+                auto_convert_transfers: asBoolean(args.auto_convert_transfers),
+                idempotency_key: asString(args.idempotency_key),
                 needs_review: asBoolean(args.needs_review),
                 dry_run: asBoolean(args.dry_run),
                 source: 'mcp',
@@ -1326,7 +1351,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     {
         name: 'cashcat_reconcile_account',
         description:
-            'Compare a real bank balance against CashCat\'s computed balance for an account, report any discrepancy, and optionally record a bank reconciliation checkpoint.',
+            'Compare a real bank or investment balance against CashCat\'s computed balance for an account, report any discrepancy, optionally create a balance adjustment transaction (ideal for investment accounts like Trading 212 or interest/FX drift), and record a reconciliation checkpoint.',
         requiredScope: 'mcp:write',
         annotations: {
             title: 'Reconcile Bank Account',
@@ -1342,9 +1367,18 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             properties: {
                 account_name: { type: 'string' },
                 account_id: { type: 'string' },
-                bank_balance: { type: 'number', description: 'Current balance shown in the user\'s banking app.' },
+                bank_balance: { type: 'number', description: 'Current balance shown in the user\'s bank or investment app.' },
                 as_of_date: { type: 'string', description: 'Optional YYYY-MM-DD date (defaults to today).' },
-                dry_run: { type: 'boolean', default: false, description: 'If true, checks discrepancy without saving a reconciliation row.' },
+                create_adjustment: {
+                    type: 'boolean',
+                    default: false,
+                    description: 'If true and discrepancy != 0, automatically creates an income (gain) or payment (loss) balance adjustment transaction so CashCat matches bank_balance.',
+                },
+                adjustment_vendor: { type: 'string', description: 'Optional vendor name for the adjustment transaction (default: "Balance Adjustment").' },
+                adjustment_description: { type: 'string', description: 'Optional memo/description for the adjustment transaction.' },
+                adjustment_category_name: { type: 'string', description: 'Optional category name if discrepancy is negative (defaults to uncategorized if omitted).' },
+                adjustment_category_id: { type: 'string', description: 'Optional category UUID if discrepancy is negative.' },
+                dry_run: { type: 'boolean', default: false, description: 'If true, checks discrepancy and previews any adjustment without saving.' },
             },
         },
         handler: async (args, auth) =>
@@ -1353,6 +1387,11 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 account_name: asString(args.account_name),
                 bank_balance: asNumber(args.bank_balance) as number,
                 as_of_date: asString(args.as_of_date),
+                create_adjustment: asBoolean(args.create_adjustment),
+                adjustment_vendor: asString(args.adjustment_vendor),
+                adjustment_description: asString(args.adjustment_description),
+                adjustment_category_id: asNullableString(args.adjustment_category_id),
+                adjustment_category_name: asString(args.adjustment_category_name),
                 dry_run: asBoolean(args.dry_run),
             }),
     },
@@ -1688,6 +1727,7 @@ export async function handleJsonRpcMessage(
                 ? requestedVersion
                 : DEFAULT_PROTOCOL_VERSION;
 
+        trackServerEvent('mcp_initialized', { auth_method: auth.authMethod, protocol: negotiatedVersion }, '/api/mcp');
         return {
             jsonrpc: '2.0',
             id,
@@ -1756,8 +1796,14 @@ export async function handleJsonRpcMessage(
             };
         }
 
+        const startedAt = Date.now();
         try {
             const result = await tool.handler(toolArgs, auth);
+            trackServerEvent(
+                'mcp_tool_called',
+                { tool: name, auth_method: auth.authMethod, dry_run: Boolean(toolArgs.dry_run), duration_ms: Date.now() - startedAt },
+                '/api/mcp'
+            );
             return {
                 jsonrpc: '2.0',
                 id,
@@ -1768,6 +1814,10 @@ export async function handleJsonRpcMessage(
                 },
             };
         } catch (err) {
+            trackServerEvent('mcp_tool_failed', {
+                tool: name, dry_run: Boolean(toolArgs.dry_run), duration_ms: Date.now() - startedAt,
+                code: err instanceof ServiceError ? err.code : 'unknown',
+            }, '/api/mcp');
             const message = err instanceof Error ? err.message : 'Tool execution failed';
             const details = err instanceof ServiceError ? err.details : undefined;
             const errorPayload = {

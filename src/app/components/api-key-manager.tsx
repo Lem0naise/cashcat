@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { createApiKey, revokeApiKey, getApiKeys, type ApiKey } from '@/app/actions/api-keys';
 import type { ApiKeyScope } from '@/lib/auth-api';
 import { copyToClipboard } from '@/lib/clipboard';
+import { trackEvent } from '@/lib/analytics';
 import toast from 'react-hot-toast';
 
 export default function ApiKeyManager() {
@@ -40,6 +41,7 @@ export default function ApiKeyManager() {
             setNewKeyScope(result.apiKey.scope);
             setKeys([result.apiKey, ...keys]);
             setKeyName('');
+            trackEvent('api_key_created', { scope: result.apiKey.scope });
             toast.success('API Key created');
         }
     };
@@ -50,15 +52,21 @@ export default function ApiKeyManager() {
         const { success, error } = await revokeApiKey(id);
         if (success) {
             setKeys(keys.filter((k) => k.id !== id));
+            trackEvent('api_key_revoked');
             toast.success('API Key revoked');
         } else {
             toast.error(error || 'Failed to revoke key');
         }
     };
 
-    const copyText = async (text: string, label = 'Copied to clipboard') => {
+    const copyText = async (
+        text: string,
+        label = 'Copied to clipboard',
+        kind?: 'raw_key' | 'claude_code' | 'mcp_json'
+    ) => {
         const ok = await copyToClipboard(text);
         if (ok) {
+            if (kind) trackEvent('api_key_copied', { kind });
             toast.success(label);
         } else {
             toast.error('Could not copy automatically. Please select and copy manually.');
@@ -260,14 +268,14 @@ export default function ApiKeyManager() {
                                         <div className="flex items-center justify-between text-xs text-white/50 mb-1">
                                             <span className="uppercase tracking-wider font-semibold">API Key</span>
                                             <button
-                                                onClick={() => copyText(newKey, 'API key copied!')}
+                                                onClick={() => copyText(newKey, 'API key copied!', 'raw_key')}
                                                 className="text-green hover:underline font-medium"
                                             >
                                                 Copy Key
                                             </button>
                                         </div>
                                         <div
-                                            onClick={() => copyText(newKey, 'API key copied!')}
+                                            onClick={() => copyText(newKey, 'API key copied!', 'raw_key')}
                                             className="bg-black/60 p-3 rounded-lg border border-green/30 font-mono text-xs break-all cursor-pointer hover:bg-black/80"
                                         >
                                             {newKey}
@@ -278,7 +286,7 @@ export default function ApiKeyManager() {
                                         <div className="flex items-center justify-between text-xs text-white/50 mb-1">
                                             <span className="uppercase tracking-wider font-semibold">Claude Code (1-Line CLI)</span>
                                             <button
-                                                onClick={() => copyText(claudeCodeSnippet, 'Claude Code command copied!')}
+                                                onClick={() => copyText(claudeCodeSnippet, 'Claude Code command copied!', 'claude_code')}
                                                 className="text-green hover:underline font-medium"
                                             >
                                                 Copy Command
@@ -293,7 +301,7 @@ export default function ApiKeyManager() {
                                         <div className="flex items-center justify-between text-xs text-white/50 mb-1">
                                             <span className="uppercase tracking-wider font-semibold">JSON Config (Cursor / OpenCode / Generic)</span>
                                             <button
-                                                onClick={() => copyText(jsonConfigSnippet, 'MCP JSON config copied!')}
+                                                onClick={() => copyText(jsonConfigSnippet, 'MCP JSON config copied!', 'mcp_json')}
                                                 className="text-green hover:underline font-medium"
                                             >
                                                 Copy JSON

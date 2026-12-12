@@ -44,7 +44,7 @@ export default function Troubleshooting() {
                     </p>
                     <div className="bg-orange/10 p-3 rounded-lg mt-3">
                         <p className="text-orange text-sm">
-                            Add team@cashcat.app to your contacts to prevent future emails from being filtered
+                            Mark the CashCat confirmation email as safe and add its sender to your contacts.
                         </p>
                     </div>
                 </div>
@@ -189,9 +189,9 @@ export default function Troubleshooting() {
                 <h2 className="text-xl md:text-2xl font-bold mb-4">Subscription &amp; Billing Issues</h2>
 
                 <div className="p-4 md:p-6 glass-card rounded-lg border border-yellow-500/20">
-                    <h3 className="text-lg md:text-xl font-semibold text-yellow-400 mb-2 md:mb-3">I bought CashCat Pro but it's not showing up in my account</h3>
+                    <h3 className="text-lg md:text-xl font-semibold text-yellow-400 mb-2 md:mb-3">I bought CashTiger but it's not showing up in my account</h3>
                     <p className="text-white/70 text-sm md:text-base mb-3">
-                        This usually happens if the Lemon Squeezy checkout was completed before signing into CashCat, so we couldn't automatically link the purchase to your account. Your purchase is <strong className="text-white">not lost</strong>.
+                        Check that you are signed into the account you used to start checkout. Refresh the page before contacting support.
                     </p>
                     <div className="bg-yellow-500/10 p-3 rounded-lg mt-3 mb-4">
                         <p className="text-yellow-300 text-sm font-medium mb-1">To fix this:</p>

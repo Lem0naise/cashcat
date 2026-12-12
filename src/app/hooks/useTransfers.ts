@@ -7,27 +7,31 @@ import { useAuthUserId, getCachedUserId } from './useAuthUserId';
 const fetchTransfers = async (userId: string): Promise<TransferWithAccounts[]> => {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-        .from('transfers')
-        .select(`
-            *,
-            from_account:accounts!transfers_from_account_id_fkey (
-                id,
-                name,
-                type
-            ),
-            to_account:accounts!transfers_to_account_id_fkey (
-                id,
-                name,
-                type
-            )
-        `)
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false });
-
-    if (error) throw error;
-
-    return (data as any[]) || [];
+    const rows: TransferWithAccounts[] = [];
+    for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await supabase
+            .from('transfers')
+            .select(`
+                *,
+                from_account:accounts!transfers_from_account_id_fkey (
+                    id,
+                    name,
+                    type
+                ),
+                to_account:accounts!transfers_to_account_id_fkey (
+                    id,
+                    name,
+                    type
+                )
+            `)
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(offset, offset + 999);
+        if (error) throw error;
+        rows.push(...(data ?? []) as unknown as TransferWithAccounts[]);
+        if (!data || data.length < 1000) return rows;
+    }
 };
 
 // Custom hook for fetching transfers

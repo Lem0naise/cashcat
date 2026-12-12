@@ -83,7 +83,7 @@ export function hasScope(auth: AuthResult, required: McpScope): boolean {
     return auth.scopes.includes(required);
 }
 
-export function buildWwwAuthenticateHeader(origin: string, scope = 'mcp:read mcp:write'): string {
+export function buildWwwAuthenticateHeader(origin: string, scope = 'openid profile email'): string {
     const normalizedOrigin = origin.replace(/\/$/, '');
     return `Bearer resource_metadata="${normalizedOrigin}/.well-known/oauth-protected-resource", scope="${scope}"`;
 }

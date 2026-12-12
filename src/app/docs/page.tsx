@@ -20,6 +20,30 @@ export default function DocsOverview() {
                 <div className="mb-12">
                     <h2 className="text-2xl font-bold mb-6">Popular Guides</h2>
                     <div className="grid gap-4">
+                        <Link href="/docs/mcp" className="group">
+                            <div className="p-4 glass-card-blue rounded-lg border border-green/25 hover:bg-white/[.05] transition-all flex items-center gap-4">
+                                <div className="w-2 h-2 bg-green rounded-full"></div>
+                                <div className="flex-1">
+                                    <h4 className="font-semibold text-green group-hover:text-green-dark">Connect Your AI Agent (MCP)</h4>
+                                    <p className="text-sm text-white/60">Connect Claude, ChatGPT, Cursor, OpenCode, or T3 Code via OAuth 2.1 or scoped API keys</p>
+                                </div>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-white/40 group-hover:text-green">
+                                    <path d="M9 18L15 12L9 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                </svg>
+                            </div>
+                        </Link>
+                        <Link href="/docs/api" className="group">
+                            <div className="p-4 glass-card rounded-lg hover:bg-white/[.05] transition-all flex items-center gap-4">
+                                <div className="w-2 h-2 bg-green rounded-full"></div>
+                                <div className="flex-1">
+                                    <h4 className="font-medium text-green group-hover:text-green-dark">Public REST API</h4>
+                                    <p className="text-sm text-white/60">Programmatic access for scripts, Apple Pay Shortcuts, Android notifications, and bulk imports</p>
+                                </div>
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-white/40 group-hover:text-green">
+                                    <path d="M9 18L15 12L9 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                                </svg>
+                            </div>
+                        </Link>
                         <Link href="/docs/getting-started" className="group">
                             <div className="p-4 glass-card rounded-lg hover:bg-white/[.05] transition-all flex items-center gap-4">
                                 <div className="w-2 h-2 bg-green rounded-full"></div>

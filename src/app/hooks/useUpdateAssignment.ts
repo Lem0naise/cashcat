@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/app/utils/supabase';
 import type { Database } from '@/types/supabase';
 import { useAuthUserId, getCachedUserId } from './useAuthUserId';
-import posthog from 'posthog-js';
+import { trackEvent } from '@/lib/analytics';
 
 type Assignment = Database['public']['Tables']['assignments']['Row'];
 
@@ -90,7 +90,7 @@ export const useUpdateAssignment = () => {
         },
 
         onSuccess: (data, variables) => {
-            posthog.capture('budget_assignment_updated', {
+            trackEvent('budget_assignment_updated', {
                 month: variables.month,
             });
         },

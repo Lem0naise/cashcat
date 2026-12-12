@@ -127,7 +127,7 @@ export default function CommonQuestions() {
                 </div>
 
                 <div className="p-4 md:p-6 left-envelope-card rounded-lg border border-yellow-500/20">
-                    <h3 className="text-lg md:text-xl font-semibold text-yellow-400 mb-2 md:mb-3">I bought CashCat Pro but it's not showing up in my account.</h3>
+                    <h3 className="text-lg md:text-xl font-semibold text-yellow-400 mb-2 md:mb-3">I bought CashTiger but it's not showing up in my account.</h3>
                     <p className="text-white/70 text-sm md:text-base mb-3">
                         This usually happens if the purchase was completed before signing into CashCat, so we couldn't link it to your account automatically. Your purchase is not lost!
                     </p>

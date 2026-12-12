@@ -1,4 +1,5 @@
 import { getAdminClient, hasScope, verifyApiKey } from '@/lib/auth-api';
+import { trackServerEvent } from '@/lib/analytics';
 import {
     createTransaction,
     normalizeFlexibleDate,
@@ -317,6 +318,20 @@ export async function POST(request: NextRequest) {
             allow_uncategorized: body.allow_uncategorized ?? true,
             dry_run: body.dry_run ?? dryRun,
         });
+
+        if ((result as any).created && !(result as any).dry_run) {
+            const isNotification = Boolean(typeof body.notification_text === 'string' && body.notification_text.trim());
+            const channel = isNotification
+                ? 'android_notification'
+                : isShortcutAutomation
+                    ? 'apple_pay'
+                    : 'api';
+            trackServerEvent(
+                channel === 'api' ? 'api_transaction_created' : 'mobile_autolog_logged',
+                { channel, is_split: Boolean((result as any).is_split) },
+                '/api/v1/transactions'
+            );
+        }
 
         const primaryPayload = (result as any).transaction ?? result;
         return apiData(primaryPayload, {

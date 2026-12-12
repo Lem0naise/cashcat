@@ -20,7 +20,7 @@ interface ProGateProps {
 }
 
 /**
- * ProGate — gates its children behind a CashCat Pro subscription.
+ * ProGate — gates its children behind a CashTiger subscription.
  *
  * Usage (inline, non-dismissible):
  * ```tsx
@@ -39,7 +39,7 @@ interface ProGateProps {
 export function ProGate({
     children,
     featureName = 'This Feature',
-    featureDescription = 'Upgrade to CashCat Pro to unlock advanced analytics and more.',
+    featureDescription = 'Upgrade to CashTiger to unlock advanced analytics and more.',
     dismissible = true,
 }: ProGateProps) {
     const { user, loading: userLoading } = useSupabase();

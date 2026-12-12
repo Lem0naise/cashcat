@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
             resource: `${origin}/api/mcp`,
             authorization_servers: authorizationServers,
             bearer_methods_supported: ['header'],
-            scopes_supported: ['openid', 'profile', 'email', 'mcp:read', 'mcp:write'],
+            scopes_supported: ['openid', 'profile', 'email', 'offline_access'],
             resource_name: 'CashCat MCP Server',
             resource_documentation: `${origin}/docs/mcp`,
         },

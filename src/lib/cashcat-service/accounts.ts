@@ -41,36 +41,74 @@ export async function listAccounts(userId: string, opts: ListAccountsOptions = {
     }
 
     const accountIds = rows.map((r) => r.id);
-    const [txResult, transferResult] = await Promise.all([
-        supabase
-            .from('transactions')
-            .select('account_id, amount')
-            .eq('user_id', userId)
-            .in('account_id', accountIds)
-            .lte('date', asOfDate),
-        supabase
-            .from('transfers')
-            .select('from_account_id, to_account_id, amount')
-            .eq('user_id', userId)
-            .lte('date', asOfDate),
-    ]);
 
-    if (txResult.error) {
-        throw new ServiceError(500, 'query_failed', 'Failed to calculate account balances', txResult.error.message);
-    }
-    if (transferResult.error) {
-        throw new ServiceError(500, 'query_failed', 'Failed to calculate transfer balances', transferResult.error.message);
-    }
+    // Paginate transactions and transfers so accounts with >1,000 rows keep exact balances
+    // and accurate latest_transaction_date / transaction_count.
+    const fetchAllAccountTx = async () => {
+        const all: Array<{ account_id: string | null; amount: number; date: string | null }> = [];
+        const pageSize = 1000;
+        for (let from = 0; ; from += pageSize) {
+            const { data: page, error: pageErr } = await supabase
+                .from('transactions')
+                .select('account_id, amount, date')
+                .eq('user_id', userId)
+                .in('account_id', accountIds)
+                .lte('date', asOfDate)
+                .range(from, from + pageSize - 1);
+            if (pageErr) {
+                throw new ServiceError(500, 'query_failed', 'Failed to calculate account balances', pageErr.message);
+            }
+            const chunk = (page || []) as Array<{ account_id: string | null; amount: number; date: string | null }>;
+            all.push(...chunk);
+            if (chunk.length < pageSize) break;
+        }
+        return all;
+    };
+
+    const fetchAllTransfers = async () => {
+        const all: Array<{ from_account_id: string; to_account_id: string; amount: number }> = [];
+        const pageSize = 1000;
+        for (let from = 0; ; from += pageSize) {
+            const { data: page, error: pageErr } = await supabase
+                .from('transfers')
+                .select('from_account_id, to_account_id, amount')
+                .eq('user_id', userId)
+                .lte('date', asOfDate)
+                .range(from, from + pageSize - 1);
+            if (pageErr) {
+                throw new ServiceError(500, 'query_failed', 'Failed to calculate transfer balances', pageErr.message);
+            }
+            const chunk = (page || []) as Array<{ from_account_id: string; to_account_id: string; amount: number }>;
+            all.push(...chunk);
+            if (chunk.length < pageSize) break;
+        }
+        return all;
+    };
+
+    const [allTx, allTransfers] = await Promise.all([fetchAllAccountTx(), fetchAllTransfers()]);
 
     const balances = new Map<string, number>();
-    for (const id of accountIds) balances.set(id, 0);
-
-    for (const tx of (txResult.data || []) as any[]) {
-        if (!tx.account_id || !balances.has(tx.account_id)) continue;
-        balances.set(tx.account_id, (balances.get(tx.account_id) || 0) + Number(tx.amount || 0));
+    const latestTxDates = new Map<string, string | null>();
+    const txCounts = new Map<string, number>();
+    for (const id of accountIds) {
+        balances.set(id, 0);
+        latestTxDates.set(id, null);
+        txCounts.set(id, 0);
     }
 
-    for (const transfer of (transferResult.data || []) as any[]) {
+    for (const tx of allTx) {
+        if (!tx.account_id || !balances.has(tx.account_id)) continue;
+        balances.set(tx.account_id, (balances.get(tx.account_id) || 0) + Number(tx.amount || 0));
+        txCounts.set(tx.account_id, (txCounts.get(tx.account_id) || 0) + 1);
+        if (tx.date) {
+            const currentLatest = latestTxDates.get(tx.account_id);
+            if (!currentLatest || tx.date > currentLatest) {
+                latestTxDates.set(tx.account_id, tx.date);
+            }
+        }
+    }
+
+    for (const transfer of allTransfers) {
         const amount = Number(transfer.amount || 0);
         if (balances.has(transfer.from_account_id)) {
             balances.set(transfer.from_account_id, (balances.get(transfer.from_account_id) || 0) - amount);
@@ -84,6 +122,8 @@ export async function listAccounts(userId: string, opts: ListAccountsOptions = {
         ...row,
         balance: roundCurrency(balances.get(row.id) || 0),
         as_of_date: asOfDate,
+        latest_transaction_date: latestTxDates.get(row.id) ?? null,
+        transaction_count: txCounts.get(row.id) ?? 0,
     }));
 }
 

@@ -636,7 +636,7 @@ export default function Stats() {
                                             <path d="M3 3v18h18" /><path d="m19 9-5 5-4-4-3 3" />
                                         </svg>
                                         <h2 className="text-sm font-semibold text-white">Money Flow Diagram</h2>
-                                        {!isNative && <span className="ml-1 text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded bg-green/15 text-green border border-green/25">Pro</span>}
+                                        {!isNative && <span className="ml-1 text-[10px] font-bold tracking-wider uppercase px-1.5 py-0.5 rounded bg-green/15 text-green border border-green/25">CashTiger</span>}
                                     </div>
                                     <ProGate
                                         featureName="Money Flow Diagram"

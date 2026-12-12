@@ -73,12 +73,18 @@ export default function Landing() {
                     <div className="flex items-center gap-3 sm:gap-5 shrink-0">
                         <Link
                             href="/docs/mcp"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="mcp_docs"
+                            data-umami-event-location="navbar"
                             className="text-green hover:text-white font-semibold transition-colors hidden md:block text-sm"
                         >
                             MCP Docs
                         </Link>
                         <Link
                             href="/learn"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="demo"
+                            data-umami-event-location="navbar"
                             className="text-white/70 hover:text-white font-medium transition-colors hidden md:block text-sm"
                         >
                             Demo
@@ -102,12 +108,18 @@ export default function Landing() {
                         </Link>
                         <Link
                             href="/login"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="login"
+                            data-umami-event-location="navbar"
                             className="text-white/80 hover:text-white font-medium transition-colors hidden sm:block text-sm"
                         >
                             Log In
                         </Link>
                         <Link
                             href="/signup"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="signup"
+                            data-umami-event-location="navbar"
                             className="bg-green text-black px-3.5 py-2 sm:px-4 rounded-lg font-bold hover:bg-green-dark transition-all text-xs sm:text-sm whitespace-nowrap shrink-0"
                         >
                             Get Started Free
@@ -132,18 +144,27 @@ export default function Landing() {
                     <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 w-full sm:w-auto max-w-sm sm:max-w-none">
                         <Link
                             href="/signup"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="signup"
+                            data-umami-event-location="hero"
                             className="px-7 py-3.5 sm:px-8 sm:py-4 bg-green text-black font-bold rounded-xl hover:bg-green-dark transition-all text-base sm:text-lg shadow-[0_0_20px_rgba(132,214,132,0.3)] hover:shadow-[0_0_30px_rgba(132,214,132,0.5)] transform hover:-translate-y-0.5"
                         >
                             Start Budgeting Free
                         </Link>
                         <Link
                             href="/learn"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="demo"
+                            data-umami-event-location="hero"
                             className="px-7 py-3.5 sm:px-8 sm:py-4 bg-white/5 text-white font-bold rounded-xl hover:bg-white/10 transition-all text-base sm:text-lg border border-white/15 backdrop-blur-sm whitespace-nowrap"
                         >
                             Try Interactive Demo
                         </Link>
                         <Link
                             href="/docs/mcp"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="mcp_docs"
+                            data-umami-event-location="hero"
                             className="px-6 py-3.5 sm:py-4 bg-transparent text-green font-bold rounded-xl hover:bg-green/10 transition-all text-base sm:text-lg border border-green/30 whitespace-nowrap"
                         >
                             MCP Docs &rarr;
@@ -415,6 +436,9 @@ export default function Landing() {
                         href="https://discord.gg/C9mYnEdAQA"
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-umami-event="cta_clicked"
+                        data-umami-event-target="discord"
+                        data-umami-event-location="community"
                         className="sm:mr-4 mt-2 inline-flex items-center gap-3 px-8 py-4 bg-[#5865F2] text-white font-bold rounded-xl hover:bg-[#4752C4] transition-all text-lg"
                     >
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
@@ -426,6 +450,9 @@ export default function Landing() {
                         href="https://github.com/Lem0naise/cashcat"
                         target="_blank"
                         rel="noopener noreferrer"
+                        data-umami-event="cta_clicked"
+                        data-umami-event-target="github"
+                        data-umami-event-location="community"
                         className="sm:ml-4 mt-2 inline-flex items-center gap-3 px-8 py-4 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 border border-white/10 transition-all text-lg"
                     >
                         <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
@@ -441,7 +468,7 @@ export default function Landing() {
                         Simple, fair <span className="text-gradient">pricing</span>
                     </h2>
                     <p className="text-sm sm:text-lg text-white/70 max-w-xl mx-auto">
-                        Full zero-based budgeting and our read/write MCP server are free forever. Upgrade to Pro for deep visual analytics and to support indie development.
+                        Full zero-based budgeting and our read/write MCP server are free forever. Upgrade to CashTiger for deep visual analytics and to support indie development.
                     </p>
                 </div>
 
@@ -489,6 +516,9 @@ export default function Landing() {
 
                         <Link
                             href="/signup"
+                            data-umami-event="cta_clicked"
+                            data-umami-event-target="signup_free"
+                            data-umami-event-location="pricing"
                             className="w-full py-3 sm:py-3.5 rounded-xl font-bold bg-white/5 text-white hover:bg-white/10 transition-colors text-center border border-white/10 text-sm sm:text-base"
                         >
                             Get Started Free
@@ -502,7 +532,7 @@ export default function Landing() {
                         </div>
 
                         <div className="mb-5 sm:mb-6">
-                            <h3 className="text-2xl sm:text-3xl font-bold text-gradient mb-1">CashCat Pro</h3>
+                            <h3 className="text-2xl sm:text-3xl font-bold text-gradient mb-1">CashTiger</h3>
                             <p className="text-white/60 text-sm mb-4">Deep visual analytics and unlimited accounts.</p>
                             <div className="flex items-end gap-1.5 text-white mb-1.5">
                                 <span className="text-3xl sm:text-5xl font-black">£2.99</span>
@@ -510,10 +540,10 @@ export default function Landing() {
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <div className="text-white/55 text-xs sm:text-sm font-medium">
-                                    or £24.99/year <span className="text-white/90">(£2.08/mo)</span>
+                                    or £29.99/year <span className="text-white/90">(£2.50/mo)</span>
                                 </div>
                                 <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-black bg-green text-black uppercase tracking-wider">
-                                    Save 30%
+                                    Save £5.89
                                 </span>
                             </div>
                         </div>
@@ -548,12 +578,15 @@ export default function Landing() {
                         <div className="space-y-2">
                             <Link
                                 href="/signup"
+                                data-umami-event="cta_clicked"
+                                data-umami-event-target="signup_pro"
+                                data-umami-event-location="pricing"
                                 className="block w-full py-3 sm:py-3.5 rounded-xl font-bold bg-green text-black hover:bg-green-dark transition-colors text-center shadow-[0_0_20px_rgba(132,214,132,0.3)] text-sm sm:text-base"
                             >
                                 Get Started
                             </Link>
                             <p className="text-white/40 text-xs sm:text-sm text-center">
-                                Upgrade to Pro anytime from within the app
+                                Upgrade to CashTiger anytime from within the app
                             </p>
                         </div>
                     </div>

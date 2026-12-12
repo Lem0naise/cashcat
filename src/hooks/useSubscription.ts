@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSupabase } from '@/app/contexts/supabase-provider';
-import { SubscriptionInfo, SubscriptionStatus } from '@/lib/subscription';
-
-const ACTIVE_STATUSES: SubscriptionStatus[] = ['active', 'on_trial'];
+import { paidAccess } from '@/lib/subscription-access';
+import type { SubscriptionInfo } from '@/lib/subscription';
 
 const FOREVER_PRO_EMAILS = new Set([
     'indigogonolan@gmail.com',
@@ -43,36 +42,13 @@ export function useSubscription() {
             const { createClient } = await import('@/app/utils/supabase');
             const supabase = createClient();
 
-            const { data: rawData, error } = await supabase
-                .from('subscriptions' as any)
-                .select('status, variant_id, renews_at, ends_at')
-                .eq('user_id', user.id)
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
-
-            if (error) {
-                console.error('[useSubscription] DB err:', error);
-                return null;
-            }
-
-            if (!rawData) {
-                return null;
-            }
-
-            const data = rawData as any;
-            const status = data.status as SubscriptionStatus;
-
-            return {
-                isActive: ACTIVE_STATUSES.includes(status),
-                status: status,
-                variantId: data.variant_id ?? null,
-                renewsAt: data.renews_at ?? null,
-                endsAt: data.ends_at ?? null,
-            };
+            return paidAccess(supabase, user.id);
         },
         enabled: !userLoading && !!user, // wait for user session to resolve, and only run if logged in
-        staleTime: 1000 * 60 * 60 * 24, // 24 hours - we rely on webhooks to update the DB, client can cache it heavily
+        staleTime: 30_000,
+        refetchOnMount: 'always',
+        refetchOnWindowFocus: 'always',
+        refetchInterval: 60_000,
         gcTime: 1000 * 60 * 60 * 24 * 30, // 30 days (keep it around for a month offline)
         retry: 1, // only retry once to avoid spamming if offline
     });
