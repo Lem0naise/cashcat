@@ -13,7 +13,7 @@ CashCat includes a full read & write **Streamable HTTP MCP** endpoint (`2025-06-
 CashCat supports **both** authentication flows automatically:
 
 ### 1. OAuth 2.1 Auto-Discovery (Claude.ai, Claude Mobile, ChatGPT)
-- Unauthenticated `POST /api/mcp` returns HTTP `401 Unauthorized` with `WWW-Authenticate: Bearer resource_metadata="https://<your-domain>/.well-known/oauth-protected-resource", scope="openid profile email"`.
+- Unauthenticated `POST /api/mcp` returns HTTP `401 Unauthorized` with `WWW-Authenticate: Bearer resource_metadata="https://<your-domain>/.well-known/oauth-protected-resource", scope="profile email offline_access"`.
 - Protected Resource Metadata (RFC 9728): `/.well-known/oauth-protected-resource`
 - Authorization Server Metadata (RFC 8414 / OIDC): `/.well-known/oauth-authorization-server` and `/.well-known/openid-configuration`
 - User consent UI: `/oauth/consent` (and `/budget/oauth/consent` when Supabase Site URL includes `/budget`)

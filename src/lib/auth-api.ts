@@ -73,7 +73,7 @@ function extractOAuthScopes(token: string): McpScope[] {
         return result;
     }
 
-    // Standard Supabase OAuth 2.1 tokens (e.g. openid / profile / email) grant full MCP access
+    // Standard Supabase OAuth 2.1 access tokens grant full MCP access
     // once the user has approved the CashCat consent screen.
     return ['mcp:read', 'mcp:write'];
 }
@@ -83,7 +83,7 @@ export function hasScope(auth: AuthResult, required: McpScope): boolean {
     return auth.scopes.includes(required);
 }
 
-export function buildWwwAuthenticateHeader(origin: string, scope = 'openid profile email'): string {
+export function buildWwwAuthenticateHeader(origin: string, scope = 'profile email offline_access'): string {
     const normalizedOrigin = origin.replace(/\/$/, '');
     return `Bearer resource_metadata="${normalizedOrigin}/.well-known/oauth-protected-resource", scope="${scope}"`;
 }

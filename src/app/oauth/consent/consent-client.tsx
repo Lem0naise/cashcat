@@ -148,7 +148,7 @@ export default function OAuthConsentClient() {
                 .filter(Boolean)
             : [];
 
-    const effectiveScopes = scopes.length > 0 ? scopes : ['openid', 'profile', 'email'];
+    const effectiveScopes = scopes.length > 0 ? scopes : ['profile', 'email', 'offline_access'];
     const includesExplicitMcpScope = effectiveScopes.includes('mcp:read') || effectiveScopes.includes('mcp:write');
     const displayScopes = includesExplicitMcpScope
         ? effectiveScopes

@@ -28,7 +28,7 @@ describe('CashCat MCP Server (Streamable HTTP v2)', () => {
     it('builds RFC 9728 WWW-Authenticate header', () => {
         const header = buildWwwAuthenticateHeader('https://cashcat.app/');
         expect(header).toBe(
-            'Bearer resource_metadata="https://cashcat.app/.well-known/oauth-protected-resource", scope="openid profile email"'
+            'Bearer resource_metadata="https://cashcat.app/.well-known/oauth-protected-resource", scope="profile email offline_access"'
         );
     });
 
