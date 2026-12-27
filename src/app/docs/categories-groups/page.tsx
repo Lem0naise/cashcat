@@ -176,6 +176,24 @@ export default function CategoriesGroups() {
                 </div>
             </div>
 
+            {/* Archiving categories */}
+            <div className="space-y-4 md:space-y-6 mb-8 md:mb-12">
+                <h2 className="text-xl md:text-2xl font-bold mb-4">Archiving Categories</h2>
+                <div className="p-4 md:p-6 glass-card rounded-lg space-y-3">
+                    <p className="text-white/70 text-sm md:text-base">
+                        Finished with a temporary category like a holiday, a trip, or an old car? Archive it instead of deleting it.
+                        Archiving keeps every transaction and report intact while removing the category from active budgeting.
+                    </p>
+                    <ul className="text-white/60 text-sm space-y-1">
+                        <li>• Archived categories are hidden from the budget, quick-add, import, review, recurring schedules, and category suggestions.</li>
+                        <li>• Rollover stops after the archive month, so old balances do not keep carrying forward.</li>
+                        <li>• Future budget assignments are released back to your budget, and active recurring schedules using the category are paused.</li>
+                        <li>• Existing transactions keep showing and resolving their archived category, and editing one keeps that category selected unless you choose another.</li>
+                        <li>• Find archived categories under <strong>Manage Budget → Archived</strong> and click <strong>Restore</strong> to use the category again.</li>
+                    </ul>
+                </div>
+            </div>
+
             {/* Best practices */}
             <div className="space-y-4 md:space-y-6 mb-8 md:mb-12">
                 <h2 className="text-xl md:text-2xl font-bold mb-4">Best Practices</h2>

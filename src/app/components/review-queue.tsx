@@ -7,10 +7,12 @@ import { createClient } from '../utils/supabase';
 import { reviewBatch } from '../utils/review';
 import { formatCurrency } from './charts/utils';
 import { trackEvent } from '@/lib/analytics';
+import { activeCategories } from '@/lib/category-utils';
 
 export default function ReviewQueue({ rows, onClose }: { rows: TransactionWithDetails[]; onClose: () => void }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const { data: categories = [], isError, isLoading } = useCategories();
+    const activeCategoryList = activeCategories(categories as any[]);
     const [queue, setQueue] = useState(rows);
     const [selection, setSelection] = useState<string>();
     const [busy, setBusy] = useState(false);
@@ -83,9 +85,11 @@ export default function ReviewQueue({ rows, onClose }: { rows: TransactionWithDe
                     <select disabled={isLoading || isError} className="mt-2 w-full rounded-xl bg-slate-800 p-3" value={selection ?? current.category_id ?? ''}
                         onChange={event => setSelection(event.target.value)}>
                         <option value="" disabled={!!current.category_id}>Uncategorised</option>
-                        {current.category_id && !categories.some(cat => cat.id === current.category_id) &&
-                            <option value={current.category_id}>{current.categories?.name || 'Current category'}</option>}
-                        {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.groups?.name && cat.groups.name + ' / '}{cat.name}</option>)}
+                        {current.category_id && !activeCategoryList.some(cat => cat.id === current.category_id) &&
+                            <option value={current.category_id} disabled>
+                                {current.categories?.name || 'Current category'} (archived)
+                            </option>}
+                        {activeCategoryList.map(cat => <option key={cat.id} value={cat.id}>{cat.groups?.name && cat.groups.name + ' / '}{cat.name}</option>)}
                     </select>
                     {isError && <span role="alert">Couldn't load categories. Reopen review to retry.</span>}
                 </label>}

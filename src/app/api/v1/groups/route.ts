@@ -1,4 +1,5 @@
 import { getAdminClient, verifyApiKey } from '@/lib/auth-api';
+import { archiveCutoffMonth, calculateRolloverForCategory } from '@/lib/rollover';
 import { NextRequest } from 'next/server';
 import {
     apiData,
@@ -43,50 +44,6 @@ function getMonthBounds(month: string): { startDate: string; endDate: string } {
 
 function roundCurrency(value: number): number {
     return Math.round(value * 100) / 100;
-}
-
-function calculateRolloverForCategory(
-    categoryId: string,
-    targetMonth: string,
-    allAssignments: Array<{ category_id: string; month: string; assigned: number | null }>,
-    allPayments: Array<{ category_id: string | null; date: string; amount: number; type: string }>
-) {
-    const categoryAssignments = allAssignments.filter((assignment) => assignment.category_id === categoryId);
-    const earliestAssignmentMonth = categoryAssignments.length > 0
-        ? categoryAssignments.reduce((earliest, assignment) => assignment.month < earliest ? assignment.month : earliest, categoryAssignments[0].month)
-        : null;
-    if (!earliestAssignmentMonth || earliestAssignmentMonth >= targetMonth) return 0;
-
-    let currentDate = new Date(earliestAssignmentMonth + '-01');
-    currentDate.setDate(1);
-    let rollover = 0;
-
-    while (true) {
-        const monthStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
-        if (monthStr >= targetMonth) break;
-        const assignment = allAssignments.find((row) => row.category_id === categoryId && row.month === monthStr);
-        const assigned = assignment?.assigned || 0;
-
-        const monthStart = monthStr + '-01';
-        const nextMonthDate = new Date(monthStart);
-        nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-        const monthEnd = new Date(nextMonthDate.getTime() - 1).toISOString().split('T')[0];
-
-        const monthSpent = allPayments
-            .filter((payment) =>
-                payment.category_id === categoryId &&
-                payment.type === 'payment' &&
-                payment.date >= monthStart &&
-                payment.date <= monthEnd
-            )
-            .reduce((sum, payment) => sum + Math.abs(payment.amount), 0);
-
-        rollover = rollover + assigned - monthSpent;
-        currentDate.setMonth(currentDate.getMonth() + 1);
-        currentDate.setDate(1);
-    }
-
-    return rollover;
 }
 
 async function fetchAllPaymentsToDate(supabase: ReturnType<typeof getAdminClient>, userId: string, endDate: string) {
@@ -137,6 +94,8 @@ export async function GET(request: NextRequest) {
     if (!includeCategoryCountParsed.ok) return includeCategoryCountParsed.response;
     const includeBudgetTotalsParsed = parseBooleanParam(searchParams.get('include_budget_totals'), 'include_budget_totals', false);
     if (!includeBudgetTotalsParsed.ok) return includeBudgetTotalsParsed.response;
+    const includeArchivedParsed = parseBooleanParam(searchParams.get('include_archived'), 'include_archived', false);
+    if (!includeArchivedParsed.ok) return includeArchivedParsed.response;
 
     const monthParsed = parseMonthParam(searchParams.get('month'), 'month');
     if (!monthParsed.ok) return monthParsed.response;
@@ -198,11 +157,13 @@ export async function GET(request: NextRequest) {
     const groupIds = rows.map((row) => row.id);
 
     if (groupIds.length > 0 && includeCategoryCount) {
-        const { data: categoryRows, error: categoryError } = await supabase
+        let categoryQuery = supabase
             .from('categories')
-            .select('id, group')
+            .select('id, group, is_archived')
             .eq('user_id', auth.userId)
             .in('group', groupIds);
+        if (!includeArchivedParsed.value) categoryQuery = categoryQuery.eq('is_archived', false);
+        const { data: categoryRows, error: categoryError } = await categoryQuery;
 
         if (categoryError) {
             return apiError(500, 'query_failed', 'Failed to fetch categories for group counts', categoryError.message);
@@ -223,11 +184,13 @@ export async function GET(request: NextRequest) {
     if (groupIds.length > 0 && includeBudgetTotals && month) {
         const { startDate, endDate } = getMonthBounds(month);
 
-        const { data: categoryRows, error: categoriesError } = await supabase
+        let categoriesQuery = supabase
             .from('categories')
-            .select('id, group')
+            .select('id, group, is_archived, archived_at')
             .eq('user_id', auth.userId)
             .in('group', groupIds);
+        if (!includeArchivedParsed.value) categoriesQuery = categoriesQuery.eq('is_archived', false);
+        const { data: categoryRows, error: categoriesError } = await categoriesQuery;
 
         if (categoriesError) {
             return apiError(500, 'query_failed', 'Failed to fetch categories for group totals', categoriesError.message);
@@ -235,8 +198,10 @@ export async function GET(request: NextRequest) {
 
         const categoryIds = (categoryRows || []).map((row) => row.id);
         const categoryGroup = new Map<string, string>();
+        const categoryArchiveMonth = new Map<string, string | null>();
         for (const row of categoryRows || []) {
             categoryGroup.set(row.id, row.group);
+            categoryArchiveMonth.set(row.id, archiveCutoffMonth(row.archived_at));
         }
 
         if (categoryIds.length > 0) {
@@ -284,7 +249,13 @@ export async function GET(request: NextRequest) {
                 if (!groupId) continue;
                 const assigned = roundCurrency(monthAssignmentsByCategory.get(categoryId) || 0);
                 const spent = roundCurrency(spentByCategory.get(categoryId) || 0);
-                const rollover = roundCurrency(calculateRolloverForCategory(categoryId, month, allAssignments, paymentsForCategories));
+                const rollover = roundCurrency(calculateRolloverForCategory(
+                    categoryId,
+                    month,
+                    allAssignments,
+                    paymentsForCategories,
+                    categoryArchiveMonth.get(categoryId)
+                ));
                 const budgetLeft = roundCurrency(assigned + rollover - spent);
 
                 const totals = totalsByGroup.get(groupId)!;
@@ -337,6 +308,7 @@ export async function GET(request: NextRequest) {
                 order,
                 include_category_count: includeCategoryCount,
                 include_budget_totals: includeBudgetTotals,
+                include_archived: includeArchivedParsed.value,
                 month: month || null,
             },
         })

@@ -15,6 +15,7 @@ import { CURRENCIES, getCurrencySymbol } from '@/app/components/charts/utils';
 import { useTransactions } from '@/app/hooks/useTransactions';
 import { useAccounts } from '@/app/hooks/useAccounts';
 import { useAuthUserId } from '@/app/hooks/useAuthUserId';
+import { activeCategories } from '@/lib/category-utils';
 
 // Category as returned by the query (includes joined groups row)
 type CategoryWithGroup = Category & {
@@ -869,6 +870,7 @@ function EditMode({ onClose }: { onClose: () => void }) {
 
     const [editingGroup, setEditingGroup] = useState<Group | null>(null);
     const [editingCategory, setEditingCategory] = useState<CategoryWithGroup | null>(null);
+    const [showArchived, setShowArchived] = useState(false);
     const [newGroupName, setNewGroupName] = useState('');
     const [showAddGroup, setShowAddGroup] = useState(false);
     const [editingGoalAsString, setEditingGoalAsString] = useState('');
@@ -973,8 +975,8 @@ function EditMode({ onClose }: { onClose: () => void }) {
     useEffect(() => { setError(''); }, [activeTab]);
 
     const stats = useMemo(() => {
-        // Only count 'spending' categories for goals vs spend comparison
-        const spenderCategories = categories.filter(cat => (cat.goal_type || 'spending') === 'spending');
+        // Only count active 'spending' categories for goals vs spend comparison
+        const spenderCategories = activeCategories(categories).filter(cat => (cat.goal_type || 'spending') === 'spending');
         const totalGoals = spenderCategories.reduce((sum, cat) => sum + (cat.goal || 0), 0);
 
         const incomeMonths = new Set();
@@ -1118,11 +1120,37 @@ function EditMode({ onClose }: { onClose: () => void }) {
                 const { error } = await supabase.from('categories').delete().eq('id', id);
                 if (error) throw error;
             })(),
-            { loading: 'Deleting…', success: 'Category deleted!', error: 'Failed to delete category: reassign transactions first' }
+            { loading: 'Deleting…', success: 'Category deleted!', error: 'Failed to delete category: use Archive to keep its history' }
         );
         trackEvent('budget_category_deleted');
         await fetchCategories();
     };
+
+    const setCategoryArchived = async (id: string, archived: boolean) => {
+        if (archived && !window.confirm(
+            'Archive this category? Its transaction history stays intact. Future budget assignments are released and active recurring schedules using it are paused.'
+        )) {
+            return;
+        }
+        await toast.promise(
+            (async () => {
+                const { error } = await supabase
+                    .from('categories')
+                    .update({ is_archived: archived })
+                    .eq('id', id);
+                if (error) throw error;
+            })(),
+            {
+                loading: archived ? 'Archiving…' : 'Restoring…',
+                success: archived ? 'Category archived!' : 'Category restored!',
+                error: archived ? 'Failed to archive category' : 'Failed to restore category',
+            }
+        );
+        trackEvent('budget_category_updated');
+        await fetchCategories();
+    };
+
+    const archivedCategories = categories.filter(cat => cat.is_archived);
 
     const formatAmount = (amount: number) => {
         const abs = Math.abs(amount);
@@ -1292,7 +1320,9 @@ function EditMode({ onClose }: { onClose: () => void }) {
                                 <div className="space-y-4">
                                     <h3 className="text-lg font-medium text-white/80">Your Groups & Categories</h3>
                                     {groups.map(group => {
-                                        const groupCategories = categories.filter(cat => cat.group === group.id);
+                                        const allGroupCategories = categories.filter(cat => cat.group === group.id);
+                                        const groupCategories = allGroupCategories.filter(cat => !cat.is_archived);
+                                        if (allGroupCategories.length > 0 && groupCategories.length === 0) return null;
                                         return (
                                             <div key={group.id} className="bg-white/[.03] rounded-lg p-4">
                                                 <div className="flex items-center justify-between mb-3 pb-3 border-b border-white/[.1]">
@@ -1480,6 +1510,7 @@ function EditMode({ onClose }: { onClose: () => void }) {
                                                                         </div>
                                                                         <div className="flex items-center gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                                                                             <button onClick={() => handleEditCategory(category)} className="p-2 rounded-lg hover:bg-white/[.05] text-sm">Edit</button>
+                                                                            <button onClick={() => setCategoryArchived(category.id, true)} className="p-2 rounded-lg hover:bg-white/[.05] text-white/70 text-sm">Archive</button>
                                                                             <button onClick={() => deleteCategory(category.id)} className="p-2 rounded-lg hover:bg-reddy/20 text-reddy text-sm">Delete</button>
                                                                         </div>
                                                                     </div>
@@ -1495,6 +1526,50 @@ function EditMode({ onClose }: { onClose: () => void }) {
                                         <p className="text-white/40 text-center py-8">No groups yet. Add your first group above to get started.</p>
                                     )}
                                 </div>
+
+                                {archivedCategories.length > 0 && (
+                                    <div className="bg-white/[.03] rounded-lg overflow-hidden">
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowArchived(open => !open)}
+                                            className="w-full p-4 flex items-center justify-between text-left hover:bg-white/[.02] transition-colors"
+                                        >
+                                            <h3 className="text-lg font-medium text-white/70">Archived ({archivedCategories.length})</h3>
+                                            <Image
+                                                src={showArchived ? '/minus.svg' : '/plus.svg'}
+                                                alt={showArchived ? 'Collapse' : 'Expand'}
+                                                width={16} height={16}
+                                                className="opacity-70 invert"
+                                            />
+                                        </button>
+                                        {showArchived && (
+                                            <div className="p-4 pt-0 space-y-2 border-t border-white/[.05]">
+                                                {archivedCategories.map(category => {
+                                                    const groupName = category.groups?.name
+                                                        || groups.find(g => g.id === category.group)?.name
+                                                        || 'No group';
+                                                    return (
+                                                        <div key={category.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-white/[.03] opacity-75">
+                                                            <div className="min-w-0">
+                                                                <p className="font-medium truncate text-white/75">{category.name}</p>
+                                                                <p className="text-xs text-white/40 truncate">
+                                                                    {groupName}
+                                                                    {category.archived_at ? ` · Archived ${new Date(category.archived_at).toLocaleDateString('en-GB')}` : ''}
+                                                                </p>
+                                                            </div>
+                                                            <button
+                                                                onClick={() => setCategoryArchived(category.id, false)}
+                                                                className="shrink-0 p-2 rounded-lg hover:bg-white/[.05] text-green text-sm"
+                                                            >
+                                                                Restore
+                                                            </button>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

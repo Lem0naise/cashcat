@@ -11,6 +11,7 @@ import { createClient } from '@/app/utils/supabase';
 import { getCachedUserId } from '@/app/hooks/useAuthUserId';
 import { useQueryClient } from '@tanstack/react-query';
 import { trackEvent } from '@/lib/analytics';
+import { activeCategories } from '@/lib/category-utils';
 
 import { parseCSV, detectDelimiter, readFileAsText } from '@/app/utils/csv-parser';
 import {
@@ -171,6 +172,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
     const { data: accounts = [] } = useAccounts();
     const { data: categories = [] } = useCategories();
     const { data: groups = [] } = useGroups();
+    const selectableCategories = useMemo(() => activeCategories(categories as any[]), [categories]);
     const { data: existingTransactions = [] } = useTransactions();
     const queryClient = useQueryClient();
     const _currentUserId = getCachedUserId();
@@ -365,8 +367,8 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
             const newCategoryMappings: CategoryMapping[] = csvCategories.map(({ name, group }) => {
                 const normalized = normalizeKey(name);
                 const saved = savedMappings.find(m => m.match_type === 'category' && m.match_normalized === normalized);
-                const savedCategory = saved?.category_id ? categories.find(c => c.id === saved.category_id) : undefined;
-                const match = savedCategory || findBestMatch(name, categories);
+                const savedCategory = saved?.category_id ? selectableCategories.find(c => c.id === saved.category_id) : undefined;
+                const match = savedCategory || findBestMatch(name, selectableCategories);
                 const groupMatch = group ? findBestMatch(group, groups) : undefined;
                 return {
                     csvCategoryName: name,
@@ -416,7 +418,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
                 const normalizedName = normalizeTempKey(categoryName);
                 const tempId = makeTempCategoryId(groupId, normalizedName);
                 // Check real categories first
-                const realCategory = categories.find(c => c.name.toLowerCase() === categoryName.toLowerCase());
+                const realCategory = selectableCategories.find(c => c.name.toLowerCase() === categoryName.toLowerCase());
                 if (realCategory) return realCategory.id;
                 // Check already-built temp categories
                 const existing = builtTempCategories.find(c => c.id === tempId);
@@ -428,8 +430,8 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
             const newVendorMappings: VendorMapping[] = uniqueVendors.map(vendor => {
                 const normalized = normalizeVendorKey(vendor);
                 const saved = savedMappings.find(m => m.match_type === 'vendor' && m.match_normalized === normalized);
-                const savedCategory = saved?.category_id ? categories.find(c => c.id === saved.category_id) : undefined;
-                const exactMatch = savedCategory || categories.find(c => c.name.toLowerCase() === vendor.toLowerCase());
+                const savedCategory = saved?.category_id ? selectableCategories.find(c => c.id === saved.category_id) : undefined;
+                const exactMatch = savedCategory || selectableCategories.find(c => c.name.toLowerCase() === vendor.toLowerCase());
 
                 if (exactMatch) {
                     return {
@@ -447,7 +449,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
 
                 // Tier 2: keyword-based auto-categorization
                 const suggestion = suggestCategory(vendor);
-                const resolvedCategory = suggestion ? resolveCategory(suggestion, categories) : null;
+                const resolvedCategory = suggestion ? resolveCategory(suggestion, selectableCategories) : null;
 
                 if (suggestion && resolvedCategory) {
                     return {
@@ -507,7 +509,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
         }
 
         setStep('account-select');
-    }, [accounts, categories, groups, savedMappings]);
+    }, [accounts, selectableCategories, groups, savedMappings]);
 
     // ── File handling ──
     const handleFile = useCallback(async (file: File) => {
@@ -743,7 +745,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
     const handleNewCategoryName = useCallback((categoryName: string, groupId: string, groupName: string) => {
         const normalized = normalizeKey(categoryName);
         if (!normalized) return '';
-        const existingCategory = categories.find(c => normalizeKey(c.name) === normalized && c.group === groupId);
+        const existingCategory = selectableCategories.find(c => normalizeKey(c.name) === normalized && c.group === groupId);
         if (existingCategory) return existingCategory.id;
 
         const id = makeTempCategoryId(groupId, normalized);
@@ -758,7 +760,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
             return [...prev, { id, name: categoryName.trim(), groupId, groupName, normalized }];
         });
         return id;
-    }, [categories]);
+    }, [selectableCategories]);
 
     useEffect(() => {
         const usedCategoryIds = new Set<string>();
@@ -977,7 +979,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
             };
 
             const ensureCategory = async (name: string, groupId: string) => {
-                const existing = categories.find(c => c.name.toLowerCase() === name.toLowerCase() && c.group === groupId);
+                const existing = selectableCategories.find(c => c.name.toLowerCase() === name.toLowerCase() && c.group === groupId);
                 if (existing) return existing.id;
 
                 const { data: newCategory, error } = await supabase
@@ -1002,7 +1004,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
                     const isTemp = mapping.cashcatCategoryId.startsWith('temp-category:');
                     if (!isTemp) {
                         categoryIdMap.set(key, mapping.cashcatCategoryId);
-                        const existingCategory = categories.find(c => c.id === mapping.cashcatCategoryId);
+                        const existingCategory = selectableCategories.find(c => c.id === mapping.cashcatCategoryId);
                         if (existingCategory?.group) {
                             categoryGroupIdMap.set(key, existingCategory.group);
                         }
@@ -1033,7 +1035,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
                     const isTemp = mapping.cashcatCategoryId.startsWith('temp-category:');
                     if (!isTemp) {
                         vendorCategoryIdMap.set(mapping.vendorName, mapping.cashcatCategoryId);
-                        const existingCategory = categories.find(c => c.id === mapping.cashcatCategoryId);
+                        const existingCategory = selectableCategories.find(c => c.id === mapping.cashcatCategoryId);
                         if (existingCategory?.group) {
                             vendorGroupIdMap.set(mapping.vendorName, existingCategory.group);
                         }
@@ -1170,7 +1172,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
         } finally {
             setIsImporting(false);
         }
-    }, [mappedTransactions, selectedRows, accountImportMode, singleAccountMode, singleAccountId, singleAccountName, singleAccountType, accountMappings, categoryMappings, vendorMappings, accounts, categories, groups, queryClient, onImportComplete, onClose, resolveCategoryIdForVendor]);
+    }, [mappedTransactions, selectedRows, accountImportMode, singleAccountMode, singleAccountId, singleAccountName, singleAccountType, accountMappings, categoryMappings, vendorMappings, accounts, selectableCategories, groups, queryClient, onImportComplete, onClose, resolveCategoryIdForVendor]);
 
     // ── Drag & drop handlers ──
     const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -1617,7 +1619,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
         // Build a grouped category list for the picker
         const allCategoryOptions = [
             ...tempCategories.map(c => ({ id: c.id, name: c.name, group: `${c.groupName} (new)` })),
-            ...categories.map(c => ({ id: c.id, name: c.name, group: (c as any).groups?.name ?? 'Uncategorised' })),
+            ...selectableCategories.map(c => ({ id: c.id, name: c.name, group: (c as any).groups?.name ?? 'Uncategorised' })),
         ];
 
         const groupedCats = new Map<string, { id: string; name: string }[]>();
@@ -1901,7 +1903,7 @@ export default function ImportModal({ isOpen, onClose, onImportComplete, initial
         // Include temp categories (will be created on import) + real categories
         const allCategoryOptions: { id: string; name: string; group: string }[] = [
             ...tempCategories.map(c => ({ id: c.id, name: c.name, group: `${c.groupName} (new)` })),
-            ...categories.map(c => ({ id: c.id, name: c.name, group: (c as any).groups?.name ?? 'Uncategorised' })),
+            ...selectableCategories.map(c => ({ id: c.id, name: c.name, group: (c as any).groups?.name ?? 'Uncategorised' })),
         ];
 
         // Group them for the picker

@@ -16,6 +16,8 @@ import { useTransactions } from '../hooks/useTransactions';
 import { useAssignments } from '../hooks/useAssignments';
 import { suggestCategory, resolveCategory } from '../utils/vendor-categories';
 import { trackEvent } from '@/lib/analytics';
+import { activeCategories, isCategoryArchived } from '@/lib/category-utils';
+import { archiveCutoffMonth, calculateRolloverForCategory } from '@/lib/rollover';
 
 type Transaction = Database['public']['Tables']['transactions']['Row'];
 
@@ -119,6 +121,13 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
     );
 
     const categories = useMemo(() => cachedCategories as any[], [cachedCategories]);
+    const activeCategoryList = useMemo(() => activeCategories(categories), [categories]);
+    const selectedArchivedCategory = useMemo(
+        () => !isSplit && categoryId
+            ? categories.find((category) => category.id === categoryId && isCategoryArchived(category))
+            : null,
+        [categories, categoryId, isSplit]
+    );
     const groups = useMemo(() => cachedGroups as any[], [cachedGroups]);
     const allVendors = useMemo(() =>
         cachedVendors.map(v => ({ id: v.id, name: v.name })),
@@ -257,7 +266,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             if (!hasHistory && !categoryId) {
                 const suggestion = suggestCategory(value);
                 if (suggestion) {
-                    const match = resolveCategory(suggestion, categories);
+                    const match = resolveCategory(suggestion, activeCategoryList);
                     if (match) {
                         setCategoryId(match.id);
                         setIsCategoryAutoSuggested(true);
@@ -267,7 +276,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                 // Vendor text changed — refresh the suggestion
                 const suggestion = suggestCategory(value);
                 if (suggestion) {
-                    const match = resolveCategory(suggestion, categories);
+                    const match = resolveCategory(suggestion, activeCategoryList);
                     if (match) {
                         setCategoryId(match.id);
                     } else {
@@ -315,44 +324,27 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             );
             const totalSpent = monthTransactions.reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
-            // Rollover calculation
-            const calculateRollover = (): number => {
-                const targetDate = new Date(currentMonth + '-01');
-                const months: string[] = [];
-                const rolloverStartDate = new Date(targetDate);
-                rolloverStartDate.setMonth(rolloverStartDate.getMonth() - 12);
-                let currentDate = new Date(rolloverStartDate);
-                while (currentDate <= targetDate) {
-                    const monthStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
-                    if (monthStr < currentMonth) months.push(monthStr);
-                    currentDate.setMonth(currentDate.getMonth() + 1);
-                }
-
-                let rollover = 0;
-                for (const month of months) {
-                    const monthAssignment = cachedAssignments.find(a => a.category_id === catId && a.month === month);
-                    const assigned = monthAssignment?.assigned || 0;
-                    const monthStart = month + '-01';
-                    const nextMonth = new Date(monthStart);
-                    nextMonth.setMonth(nextMonth.getMonth() + 1);
-                    const monthEnd = new Date(nextMonth.getTime() - 1).toISOString().split('T')[0];
-                    const monthSpent = cachedTransactions
-                        .filter(t => t.category_id === catId && t.date >= monthStart && t.date <= monthEnd && t.type === 'payment')
-                        .reduce((sum, t) => sum + Math.abs(t.amount), 0);
-                    rollover = rollover + assigned - monthSpent;
-                }
-                return rollover;
-            };
+            const category = categories.find(c => c.id === catId);
+            if (isCategoryArchived(category)) {
+                setCategoryRemaining(null);
+                return;
+            }
 
             const assigned = assignment?.assigned || 0;
-            const rollover = calculateRollover();
+            const rollover = calculateRolloverForCategory(
+                catId,
+                currentMonth,
+                cachedAssignments,
+                cachedTransactions,
+                archiveCutoffMonth(category?.archived_at)
+            );
             const remaining = assigned + rollover - totalSpent;
             setCategoryRemaining(remaining);
         } catch (error) {
             console.error('Error calculating category remaining:', error);
             setCategoryRemaining(null);
         }
-    }, [cachedAssignments, cachedTransactions]);
+    }, [cachedAssignments, cachedTransactions, categories]);
 
     // Update remaining amount when category changes
     useEffect(() => {
@@ -383,7 +375,8 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
 
         if (vendorTransactions.length > 0) {
             const mostRecent = vendorTransactions[0];
-            setCategoryId(mostRecent.category_id ?? '');
+            const recentCategoryIsActive = activeCategoryList.some(category => category.id === mostRecent.category_id);
+            setCategoryId(recentCategoryIsActive ? (mostRecent.category_id ?? '') : '');
 
             // Check if the account from the transaction is still active
             const accountExists = accounts.find(acc => acc.id === mostRecent.account_id);
@@ -482,6 +475,13 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
             // Transaction validation and submission
             if (type === 'payment' && !categoryId) return; // Prevent submission if no category selected for payments
             if (!accountId) return; // Prevent submission if no account selected
+            if (transaction && selectedArchivedCategory) {
+                const cutoffMonth = archiveCutoffMonth(selectedArchivedCategory.archived_at);
+                if (cutoffMonth && date.slice(0, 7) > cutoffMonth) {
+                    alert(`This category is archived. Transactions in it cannot be moved past ${cutoffMonth}.`);
+                    return;
+                }
+            }
 
             const transactionData = {
                 amount: type === 'payment' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount),
@@ -774,18 +774,25 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                                                     setCategoryId(val);
                                                     setIsCategoryAutoSuggested(false);
                                                 }}
-                                                options={categories.map((category) => {
-                                                    const group = groups.find(g => g.id === category.group);
-                                                    return {
-                                                        value: category.id,
-                                                        label: category.name,
-                                                        group: group?.name || 'Other'
-                                                    };
-                                                })}
-                                                placeholder={loadingCategories ? 'Loading categories...' : (categories.length === 0 ? 'You have no categories, go to onboarding' : 'Select a category')}
-                                                disabled={loadingCategories || categories.length === 0}
+                                                options={[
+                                                    ...activeCategoryList.map((category) => {
+                                                        const group = groups.find(g => g.id === category.group);
+                                                        return {
+                                                            value: category.id,
+                                                            label: category.name,
+                                                            group: group?.name || 'Other'
+                                                        };
+                                                    }),
+                                                    ...(selectedArchivedCategory ? [{
+                                                        value: selectedArchivedCategory.id,
+                                                        label: `${selectedArchivedCategory.name} (archived)`,
+                                                        group: 'Archived'
+                                                    }] : []),
+                                                ]}
+                                                placeholder={loadingCategories ? 'Loading categories...' : (activeCategoryList.length === 0 ? 'You have no active categories, go to onboarding' : 'Select a category')}
+                                                disabled={loadingCategories || (activeCategoryList.length === 0 && !selectedArchivedCategory)}
                                                 loading={loadingCategories}
-                                                className={categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : ''}
+                                                className={`${selectedArchivedCategory ? 'text-white/50' : ''} ${categoryRemaining && categoryRemaining < 0 ? 'text-reddy' : ''}`}
                                             />
                                         ) : (
                                             <div className="space-y-2 p-3 rounded-xl bg-white/[.03] border border-white/10">
@@ -800,7 +807,7 @@ export default function TransactionModal({ transaction, transfer, isOpen, onClos
                                                                         prev.map((r, i) => (i === idx ? { ...r, category_id: val } : r))
                                                                     );
                                                                 }}
-                                                                options={categories.map((category) => ({
+                                                                options={activeCategoryList.map((category) => ({
                                                                     value: category.id,
                                                                     label: category.name,
                                                                     group: groups.find(g => g.id === category.group)?.name || 'Other',

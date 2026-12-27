@@ -1,5 +1,8 @@
 import { getAdminClient } from '@/lib/auth-api';
 import { createHash } from 'crypto';
+import { getMonthBounds as getRolloverMonthBounds } from '@/lib/rollover';
+
+export { calculateRolloverForCategory } from '@/lib/rollover';
 
 export const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const MONTH_REGEX = /^\d{4}-\d{2}$/;
@@ -36,13 +39,7 @@ export function getMonthBounds(month: string): { startDate: string; endDate: str
     if (!MONTH_REGEX.test(month)) {
         throw new ServiceError(400, 'invalid_parameter', `Invalid month '${month}'. Use YYYY-MM.`);
     }
-    const [yearStr, monthStr] = month.split('-');
-    const year = Number(yearStr);
-    const monthNumber = Number(monthStr);
-    const lastDay = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-    const startDate = `${yearStr}-${monthStr}-01`;
-    const endDate = `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
-    return { startDate, endDate };
+    return getRolloverMonthBounds(month);
 }
 
 export function assertValidDate(date: string, fieldName = 'date'): string {
@@ -69,59 +66,6 @@ export function idempotencyUuid(userId: string, endpoint: string, key: string): 
     hex[16] = ((variantNibble & 0x3) | 0x8).toString(16);
     const normalized = hex.join('');
     return `${normalized.slice(0, 8)}-${normalized.slice(8, 12)}-${normalized.slice(12, 16)}-${normalized.slice(16, 20)}-${normalized.slice(20, 32)}`;
-}
-
-export function calculateRolloverForCategory(
-    categoryId: string,
-    targetMonth: string,
-    allAssignments: Array<{ category_id: string; month: string; assigned: number | null }>,
-    allPayments: Array<{ category_id: string | null; date: string; amount: number; type: string }>
-): number {
-    if (!categoryId) return 0;
-
-    const categoryAssignments = allAssignments.filter((a) => a.category_id === categoryId);
-    const earliestAssignmentMonth = categoryAssignments.length > 0
-        ? categoryAssignments.reduce(
-            (earliest, a) => (a.month < earliest ? a.month : earliest),
-            categoryAssignments[0].month
-        )
-        : null;
-
-    if (!earliestAssignmentMonth || earliestAssignmentMonth >= targetMonth) return 0;
-
-    const [startYear, startMonth] = earliestAssignmentMonth.split('-').map(Number);
-    let year = startYear;
-    let month = startMonth;
-    let rollover = 0;
-
-    while (true) {
-        const monthStr = `${year}-${String(month).padStart(2, '0')}`;
-        if (monthStr >= targetMonth) break;
-
-        const assignment = allAssignments.find((a) => a.category_id === categoryId && a.month === monthStr);
-        const assigned = Number(assignment?.assigned || 0);
-
-        const { startDate, endDate } = getMonthBounds(monthStr);
-        const monthSpent = allPayments
-            .filter(
-                (t) =>
-                    t.category_id === categoryId &&
-                    t.type === 'payment' &&
-                    t.date >= startDate &&
-                    t.date <= endDate
-            )
-            .reduce((sum, t) => sum + Math.abs(Number(t.amount || 0)), 0);
-
-        rollover = rollover + assigned - monthSpent;
-
-        month += 1;
-        if (month > 12) {
-            month = 1;
-            year += 1;
-        }
-    }
-
-    return roundCurrency(rollover);
 }
 
 export async function fetchAllPaymentsUpToDate(
@@ -256,12 +200,16 @@ export async function resolveAccount(
 
 export async function resolveCategory(
     userId: string,
-    opts: { category_id?: string | null; category_name?: string | null }
-): Promise<{ id: string; name: string; group: string }> {
+    opts: {
+        category_id?: string | null;
+        category_name?: string | null;
+        includeArchived?: boolean;
+    }
+): Promise<{ id: string; name: string; group: string; is_archived: boolean; archived_at: string | null }> {
     const supabase = getAdminClient();
     const { data, error } = await supabase
         .from('categories')
-        .select('id, name, group')
+        .select('id, name, group, is_archived, archived_at')
         .eq('user_id', userId)
         .order('name');
 
@@ -269,12 +217,24 @@ export async function resolveCategory(
         throw new ServiceError(500, 'query_failed', 'Failed to fetch categories', error.message);
     }
 
-    const categories = (data || []) as Array<{ id: string; name: string; group: string }>;
+    const allCategories = (data || []) as Array<{
+        id: string;
+        name: string;
+        group: string;
+        is_archived: boolean;
+        archived_at: string | null;
+    }>;
+    const categories = opts.includeArchived
+        ? allCategories
+        : allCategories.filter((c) => !c.is_archived);
 
     if (opts.category_id) {
-        const found = categories.find((c) => c.id === opts.category_id);
+        const found = allCategories.find((c) => c.id === opts.category_id);
         if (!found) {
             throw new ServiceError(400, 'validation_failed', `category_id '${opts.category_id}' does not belong to this user.`);
+        }
+        if (found.is_archived && !opts.includeArchived) {
+            throw new ServiceError(400, 'category_archived', `Category '${found.name}' is archived. Restore it before using it for new activity.`);
         }
         return found;
     }

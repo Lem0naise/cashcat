@@ -80,7 +80,7 @@ const rawDocsPages: Omit<DocPage, 'searchableText'>[] = [
     slug: 'categories-groups',
     title: 'Categories & Groups',
     description: 'Organize your budget with categories and groups.',
-    content: 'Categories Groups organize budget structure housing transportation food utilities entertainment savings debt personal care medical insurance education clothing gifts charity miscellaneous emergency fund retirement investment vacation travel home maintenance car repair medical expenses irregular seasonal quarterly annual create custom categories rename delete archive group similar expenses organize view reports analytics spending patterns trends analysis',
+    content: 'Categories Groups organize budget structure housing transportation food utilities entertainment savings debt personal care medical insurance education clothing gifts charity miscellaneous emergency fund retirement investment vacation travel home maintenance car repair medical expenses irregular seasonal quarterly annual create custom categories rename delete archive archived restore history rollover freeze temporary holiday trip future assignments paused recurring suggestions group similar expenses organize view reports analytics spending patterns trends analysis',
     path: '/docs/categories-groups'
   },
   {

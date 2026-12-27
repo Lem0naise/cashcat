@@ -13,6 +13,7 @@ import {
     useBulkReassignVendor,
 } from '../hooks/useBulkTransactionMutations';
 import { formatCurrency } from './charts/utils';
+import { activeCategories } from '@/lib/category-utils';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,7 @@ type View =
 type CategoryWithGroup = {
     id: string;
     name: string;
+    is_archived?: boolean;
     groups: { name: string } | null;
 };
 
@@ -175,8 +177,12 @@ export default function BulkEditModal({ isOpen, onClose, initialSelection, filte
         return [...seen.entries()].map(([name, { vendorId, ids }]) => ({ name, vendorId, ids }));
     }, [selectedTransactions]);
 
-    // Grouped categories for pickers
-    const groupedCategories = useMemo(() => groupCategories(categories as CategoryWithGroup[]), [categories]);
+    // Grouped categories for pickers (archived categories remain visible on existing rows, but cannot be assigned)
+    const selectableCategories = useMemo(
+        () => activeCategories(categories as CategoryWithGroup[]),
+        [categories]
+    );
+    const groupedCategories = useMemo(() => groupCategories(selectableCategories), [selectableCategories]);
 
     const filteredGroupedCategories = useMemo(() => {
         const q = catSearch.toLowerCase().trim();
@@ -522,7 +528,7 @@ export default function BulkEditModal({ isOpen, onClose, initialSelection, filte
                             />
                             {/* Category quick-select dropdown */}
                             <CategoryQuickSelect
-                                categories={categories as CategoryWithGroup[]}
+                                categories={selectableCategories}
                                 onSelect={selectByCategory}
                             />
                         </div>

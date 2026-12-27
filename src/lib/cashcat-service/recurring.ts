@@ -72,7 +72,7 @@ export async function listRecurringTransactions(userId: string, opts: ListRecurr
 
     let query = supabase
         .from('recurring_transactions')
-        .select('*, account:accounts(id,name,type), category:categories(id,name,group)')
+        .select('*, account:accounts(id,name,type), category:categories(id,name,group,is_archived)')
         .eq('user_id', userId)
         .order('next_date', { ascending: true });
 
@@ -180,7 +180,7 @@ export async function createRecurringTransaction(userId: string, input: CreateRe
     const supabase = getAdminClient();
     const { data, error } = await (supabase.from('recurring_transactions') as any)
         .insert(payload)
-        .select('*, account:accounts(id,name,type), category:categories(id,name,group)')
+        .select('*, account:accounts(id,name,type), category:categories(id,name,group,is_archived)')
         .single();
 
     if (error || !data) {
@@ -264,6 +264,8 @@ export async function updateRecurringTransaction(userId: string, input: UpdateRe
         updates.category_id = cat.id;
     } else if (input.category_id === null) {
         updates.category_id = null;
+    } else if (input.is_active === true && row.category_id) {
+        await resolveCategory(userId, { category_id: row.category_id });
     }
 
     if (input.account_id || input.account_name) {
@@ -297,7 +299,7 @@ export async function updateRecurringTransaction(userId: string, input: UpdateRe
         .update(updates)
         .eq('id', input.id)
         .eq('user_id', userId)
-        .select('*, account:accounts(id,name,type), category:categories(id,name,group)')
+        .select('*, account:accounts(id,name,type), category:categories(id,name,group,is_archived)')
         .single();
 
     if (error || !data) {
@@ -352,7 +354,7 @@ export async function processDueRecurring(userId: string, input: ProcessDueRecur
 
     let query = supabase
         .from('recurring_transactions')
-        .select('*')
+        .select('*, category:categories(id,name,group,is_archived)')
         .eq('user_id', userId)
         .eq('is_active', true)
         .lte('next_date', asOfDate)
@@ -373,11 +375,16 @@ export async function processDueRecurring(userId: string, input: ProcessDueRecur
     const dueSchedules = (data || []) as Array<Record<string, any>>;
     const plannedTransactions: Array<Record<string, unknown>> = [];
     const scheduleUpdates: Array<{ id: string; next_date: string; last_posted_date: string; is_active: boolean }> = [];
+    const archivedScheduleIds: string[] = [];
 
     // Cap per-schedule catch-up iterations to 24 occurrences so a misconfigured ancient date cannot flood the ledger
     const MAX_CATCHUP_PER_SCHEDULE = 24;
 
     for (const schedule of dueSchedules) {
+        if (schedule.category?.is_archived) {
+            archivedScheduleIds.push(schedule.id);
+            continue;
+        }
         let cursorDate = String(schedule.next_date);
         const endDate = schedule.end_date ? String(schedule.end_date) : null;
         let lastPosted: string | null = schedule.last_posted_date ? String(schedule.last_posted_date) : null;
@@ -432,8 +439,16 @@ export async function processDueRecurring(userId: string, input: ProcessDueRecur
             dry_run: true,
             as_of_date: asOfDate,
             due_schedule_count: dueSchedules.length,
+            archived_schedule_count: archivedScheduleIds.length,
             transactions_to_post: plannedTransactions,
         };
+    }
+
+    for (const id of archivedScheduleIds) {
+        await (supabase.from('recurring_transactions') as any)
+            .update({ is_active: false })
+            .eq('id', id)
+            .eq('user_id', userId);
     }
 
     const posted: any[] = [];
@@ -471,7 +486,8 @@ export async function processDueRecurring(userId: string, input: ProcessDueRecur
     return {
         processed: true,
         as_of_date: asOfDate,
-        schedules_processed: scheduleUpdates.length,
+        schedules_processed: scheduleUpdates.length + archivedScheduleIds.length,
+        archived_schedules_paused: archivedScheduleIds.length,
         posted_count: posted.length,
         transactions: posted,
     };

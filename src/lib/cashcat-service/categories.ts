@@ -1,4 +1,5 @@
 import { getAdminClient } from '@/lib/auth-api';
+import { archiveCutoffMonth } from '@/lib/rollover';
 import {
     suggestCategory as suggestVendorKeywordCategory,
     resolveCategory as resolveKeywordCategory,
@@ -16,7 +17,15 @@ import {
     ServiceError,
 } from './helpers';
 
-export async function listGroups(userId: string, opts: { month?: string; include_budget_totals?: boolean; include_category_count?: boolean } = {}) {
+export async function listGroups(
+    userId: string,
+    opts: {
+        month?: string;
+        include_budget_totals?: boolean;
+        include_category_count?: boolean;
+        include_archived?: boolean;
+    } = {}
+) {
     const supabase = getAdminClient();
     const { data: groups, error } = await supabase
         .from('groups')
@@ -37,13 +46,16 @@ export async function listGroups(userId: string, opts: { month?: string; include
     if (includeCounts || includeTotals) {
         const { data: categories, error: catErr } = await supabase
             .from('categories')
-            .select('id, group')
+            .select('id, group, is_archived')
             .eq('user_id', userId);
         if (catErr) {
             throw new ServiceError(500, 'query_failed', 'Failed to fetch categories for groups', catErr.message);
         }
 
-        const catList = (categories || []) as Array<{ id: string; group: string }>;
+        const allCatList = (categories || []) as Array<{ id: string; group: string; is_archived: boolean }>;
+        const catList = opts.include_archived
+            ? allCatList
+            : allCatList.filter((c) => !c.is_archived);
         if (includeCounts) {
             const counts = new Map<string, number>();
             for (const c of catList) counts.set(c.group, (counts.get(c.group) || 0) + 1);
@@ -52,7 +64,11 @@ export async function listGroups(userId: string, opts: { month?: string; include
 
         if (includeTotals) {
             const month = opts.month ? assertValidMonth(opts.month) : getCurrentMonth();
-            const budgetRows = await getBudgetLeft(userId, { month, include_zero: true });
+            const budgetRows = await getBudgetLeft(userId, {
+                month,
+                include_zero: true,
+                include_archived: opts.include_archived,
+            });
             const catToGroup = new Map(catList.map((c) => [c.id, c.group]));
             const totals = new Map<string, { assigned: number; spent: number; rollover: number; budget_left: number }>();
 
@@ -171,7 +187,13 @@ export async function deleteGroup(userId: string, input: { group_id?: string; gr
 
 export async function listCategories(
     userId: string,
-    opts: { group_id?: string; group_name?: string; q?: string; goal_type?: string } = {}
+    opts: {
+        group_id?: string;
+        group_name?: string;
+        q?: string;
+        goal_type?: string;
+        include_archived?: boolean;
+    } = {}
 ) {
     const supabase = getAdminClient();
     let groupId = opts.group_id;
@@ -182,10 +204,11 @@ export async function listCategories(
 
     let query = supabase
         .from('categories')
-        .select('id, name, group, goal, goal_type, rollover_enabled, timeframe, created_at, groups(name)')
+        .select('id, name, group, goal, goal_type, rollover_enabled, timeframe, created_at, is_archived, archived_at, groups(name)')
         .eq('user_id', userId)
         .order('name');
 
+    if (!opts.include_archived) query = query.eq('is_archived', false);
     if (groupId) query = query.eq('group', groupId);
     if (opts.q) query = query.ilike('name', `%${opts.q}%`);
     if (opts.goal_type) query = query.eq('goal_type', opts.goal_type);
@@ -263,6 +286,7 @@ export interface UpdateCategoryInput {
     goal_type?: 'spending' | 'savings' | 'emergency_fund';
     rollover_enabled?: boolean;
     timeframe?: { type: 'monthly' | 'yearly' | 'once'; start_date?: string; end_date?: string };
+    archived?: boolean;
     dry_run?: boolean;
 }
 
@@ -270,6 +294,7 @@ export async function updateCategory(userId: string, input: UpdateCategoryInput)
     const existing = await resolveCategory(userId, {
         category_id: input.category_id,
         category_name: input.category_name,
+        includeArchived: true,
     });
 
     const updates: Record<string, unknown> = {};
@@ -286,6 +311,7 @@ export async function updateCategory(userId: string, input: UpdateCategoryInput)
     if (input.goal_type !== undefined) updates.goal_type = input.goal_type;
     if (input.rollover_enabled !== undefined) updates.rollover_enabled = input.rollover_enabled;
     if (input.timeframe !== undefined) updates.timeframe = input.timeframe;
+    if (input.archived !== undefined) updates.is_archived = input.archived;
 
     if (Object.keys(updates).length === 0) {
         throw new ServiceError(400, 'validation_failed', 'No update fields provided.');
@@ -311,13 +337,21 @@ export async function updateCategory(userId: string, input: UpdateCategoryInput)
     return { updated: true, category: data };
 }
 
+export interface DeleteCategoryInput {
+    category_id?: string;
+    category_name?: string;
+    archive_if_in_use?: boolean;
+    dry_run?: boolean;
+}
+
 export async function deleteCategory(
     userId: string,
-    input: { category_id?: string; category_name?: string; dry_run?: boolean }
+    input: DeleteCategoryInput
 ) {
     const existing = await resolveCategory(userId, {
         category_id: input.category_id,
         category_name: input.category_name,
+        includeArchived: true,
     });
 
     const supabase = getAdminClient();
@@ -326,17 +360,39 @@ export async function deleteCategory(
         .select('id', { count: 'exact', head: true })
         .eq('user_id', userId)
         .eq('category_id', existing.id);
+    const inUse = (txCount || 0) > 0;
 
-    if ((txCount || 0) > 0) {
+    if (inUse && !input.archive_if_in_use) {
         throw new ServiceError(
             409,
             'category_in_use',
-            `Category '${existing.name}' is referenced by ${txCount} transactions. Reassign those transactions before deleting.`
+            `Category '${existing.name}' is referenced by ${txCount} transactions. Pass archive_if_in_use=true to archive it instead of deleting.`
         );
     }
 
     if (input.dry_run) {
-        return { dry_run: true, category: existing };
+        return {
+            dry_run: true,
+            category: existing,
+            action: inUse ? 'archive' : 'delete',
+            transaction_count: txCount || 0,
+        };
+    }
+
+    if (inUse) {
+        const { data, error } = await (supabase
+            .from('categories') as any)
+            .update({ is_archived: true })
+            .eq('id', existing.id)
+            .eq('user_id', userId)
+            .select('*')
+            .single();
+
+        if (error) {
+            throw new ServiceError(400, 'update_failed', 'Failed to archive category.', error.message);
+        }
+
+        return { archived: true, deleted: false, category: data };
     }
 
     await supabase.from('assignments').delete().eq('user_id', userId).eq('category_id', existing.id);
@@ -350,7 +406,7 @@ export async function deleteCategory(
         throw new ServiceError(400, 'delete_failed', 'Failed to delete category.', error.message);
     }
 
-    return { deleted: true, id: existing.id, name: existing.name };
+    return { deleted: true, archived: false, id: existing.id, name: existing.name };
 }
 
 export interface BudgetLeftRow {
@@ -365,11 +421,19 @@ export interface BudgetLeftRow {
     rollover: number;
     spent: number;
     budget_left: number;
+    is_archived: boolean;
+    archived_at: string | null;
 }
 
 export async function getBudgetLeft(
     userId: string,
-    opts: { month?: string; as_of_date?: string; only_overspent?: boolean; include_zero?: boolean } = {}
+    opts: {
+        month?: string;
+        as_of_date?: string;
+        only_overspent?: boolean;
+        include_zero?: boolean;
+        include_archived?: boolean;
+    } = {}
 ): Promise<BudgetLeftRow[]> {
     const month = opts.month ? assertValidMonth(opts.month) : getCurrentMonth();
     const { startDate, endDate } = getMonthBounds(month);
@@ -380,11 +444,13 @@ export async function getBudgetLeft(
     }
 
     const supabase = getAdminClient();
-    const { data: categories, error: catErr } = await supabase
+    let categoryQuery = supabase
         .from('categories')
-        .select('id, name, goal, goal_type, group, groups(name)')
+        .select('id, name, goal, goal_type, group, is_archived, archived_at, groups(name)')
         .eq('user_id', userId)
         .order('name');
+    if (!opts.include_archived) categoryQuery = categoryQuery.eq('is_archived', false);
+    const { data: categories, error: catErr } = await categoryQuery;
 
     if (catErr) {
         throw new ServiceError(500, 'query_failed', 'Failed to fetch categories', catErr.message);
@@ -430,7 +496,13 @@ export async function getBudgetLeft(
         const groupName = Array.isArray(groupsValue) ? groupsValue[0]?.name : groupsValue?.name;
         const assigned = roundCurrency(monthAssignments.get(cat.id) || 0);
         const spent = roundCurrency(spentByCategory.get(cat.id) || 0);
-        const rollover = calculateRolloverForCategory(cat.id, month, allAssignments, allPayments);
+        const rollover = calculateRolloverForCategory(
+            cat.id,
+            month,
+            allAssignments,
+            allPayments,
+            archiveCutoffMonth(cat.archived_at)
+        );
         const budgetLeft = roundCurrency(assigned + rollover - spent);
 
         return {
@@ -445,6 +517,8 @@ export async function getBudgetLeft(
             rollover,
             spent,
             budget_left: budgetLeft,
+            is_archived: cat.is_archived === true,
+            archived_at: cat.archived_at ?? null,
         };
     });
 

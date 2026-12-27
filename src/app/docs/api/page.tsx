@@ -198,6 +198,12 @@ export default function ApiDocs() {
                                         <td className="py-2 px-4 text-white/60">Optional. If false, hides categories with zero assigned, spent, and rollover.</td>
                                     </tr>
                                     <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">include_archived</td>
+                                        <td className="py-2 px-4">boolean</td>
+                                        <td className="py-2 px-4">false</td>
+                                        <td className="py-2 px-4 text-white/60">Optional. Include archived categories with rollover frozen at their archive month.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
                                         <td className="py-2 px-4 font-mono text-green">min_budget_left</td>
                                         <td className="py-2 px-4">number</td>
                                         <td className="py-2 px-4">None</td>
@@ -254,7 +260,9 @@ export default function ApiDocs() {
       "assigned": 400,
       "rollover": 25,
       "spent": 130,
-      "budget_left": 295
+      "budget_left": 295,
+      "is_archived": false,
+      "archived_at": null
     }
   ],
   "meta": {
@@ -273,8 +281,36 @@ export default function ApiDocs() {
                             <code>/api/v1/categories</code>
                         </h3>
                         <p className="mb-4 text-white/70">
-                            List all budget categories.
+                            List active budget categories. Archived categories are excluded by default and keep their history.
                         </p>
+
+                        <h4 className="text-sm font-semibold uppercase tracking-wider text-white/50 mb-2">Query Parameters</h4>
+                        <div className="overflow-x-auto mb-6">
+                            <table className="w-full text-left text-sm border-collapse">
+                                <thead>
+                                    <tr className="border-b border-white/10 text-white/60">
+                                        <th className="py-2 px-4">Param</th>
+                                        <th className="py-2 px-4">Type</th>
+                                        <th className="py-2 px-4">Default</th>
+                                        <th className="py-2 px-4">Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">is_archived</td>
+                                        <td className="py-2 px-4">boolean</td>
+                                        <td className="py-2 px-4">false</td>
+                                        <td className="py-2 px-4 text-white/60">Optional. <code>true</code> returns only archived categories; <code>false</code> returns only active ones.</td>
+                                    </tr>
+                                    <tr className="border-b border-white/5">
+                                        <td className="py-2 px-4 font-mono text-green">include_archived</td>
+                                        <td className="py-2 px-4">boolean</td>
+                                        <td className="py-2 px-4">false</td>
+                                        <td className="py-2 px-4 text-white/60">Optional. Include both active and archived categories when <code>is_archived</code> is not supplied.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
 
                         <h4 className="text-sm font-semibold uppercase tracking-wider text-white/50 mb-2">Example Request</h4>
                         <pre className="bg-black/30 p-4 rounded-lg border border-white/10 overflow-x-auto text-sm text-white/80 mb-6">
@@ -290,8 +326,10 @@ export default function ApiDocs() {
       "id": "uuid-string",
       "name": "Groceries",
       "group_id": "uuid-string",
-      "target_type": "monthly",
-      "target_amount": 400.00
+      "goal_type": "spending",
+      "goal": 400.00,
+      "is_archived": false,
+      "archived_at": null
     }
   ]
 }`}

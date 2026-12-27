@@ -21,6 +21,8 @@ const CATEGORY_FIELDS = [
     'rollover_enabled',
     'timeframe',
     'created_at',
+    'is_archived',
+    'archived_at',
     'group_name',
 ] as const;
 const CATEGORY_SORT_FIELDS = ['name', 'goal', 'created_at', 'goal_type'] as const;
@@ -50,6 +52,10 @@ export async function GET(request: NextRequest) {
     if (!hasGoalParsed.ok) return hasGoalParsed.response;
     const includeGroupParsed = parseBooleanParam(searchParams.get('include_group'), 'include_group', false);
     if (!includeGroupParsed.ok) return includeGroupParsed.response;
+    const isArchivedParsed = parseBooleanParam(searchParams.get('is_archived'), 'is_archived', false);
+    if (!isArchivedParsed.ok) return isArchivedParsed.response;
+    const includeArchivedParsed = parseBooleanParam(searchParams.get('include_archived'), 'include_archived', false);
+    if (!includeArchivedParsed.ok) return includeArchivedParsed.response;
 
     const sortParsed = parseEnumParam(searchParams.get('sort'), 'sort', CATEGORY_SORT_FIELDS);
     if (!sortParsed.ok) return sortParsed.response;
@@ -86,6 +92,11 @@ export async function GET(request: NextRequest) {
     if (goalTypeParsed.value) query = query.eq('goal_type', goalTypeParsed.value);
     if (q) query = query.ilike('name', `%${q}%`);
     if (searchParams.has('rollover_enabled')) query = query.eq('rollover_enabled', rolloverEnabledParsed.value);
+    if (searchParams.has('is_archived')) {
+        query = query.eq('is_archived', isArchivedParsed.value);
+    } else if (!includeArchivedParsed.value) {
+        query = query.eq('is_archived', false);
+    }
 
     if (searchParams.has('has_goal')) {
         if (hasGoalParsed.value) {
@@ -135,6 +146,8 @@ export async function GET(request: NextRequest) {
                 sort: sortField,
                 order: sortAscending ? 'asc' : 'desc',
                 include_group: includeGroup,
+                include_archived: includeArchivedParsed.value,
+                is_archived: searchParams.has('is_archived') ? isArchivedParsed.value : null,
             },
         })
     );

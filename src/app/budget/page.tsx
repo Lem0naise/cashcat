@@ -28,6 +28,8 @@ import { useAssignments } from '../hooks/useAssignments';
 import { useUpdateAssignment } from '../hooks/useUpdateAssignment';
 import { useSyncAll } from '../hooks/useSyncAll';
 import { getCurrencySymbol } from '../components/charts/utils';
+import { activeCategories } from '@/lib/category-utils';
+import { archiveCutoffMonth, calculateRolloverForCategory } from '@/lib/rollover';
 
 import MascotMessage from '../components/mascot-message';
 
@@ -206,61 +208,6 @@ export default function Budget() {
 
 
 
-    const calculateRolloverForCategory = useCallback((
-        categoryId: string,
-        targetMonth: string,
-        allAssignments: Assignment[]
-    ): number => {
-        if (!categoryId) return 0;
-
-        const categoryAssignments = allAssignments.filter(a => a.category_id === categoryId);
-
-        // Find earliest month from assignments
-        const earliestAssignmentMonth = categoryAssignments.length > 0
-            ? categoryAssignments.reduce((earliest, a) => a.month < earliest ? a.month : earliest, categoryAssignments[0].month)
-            : null;
-
-        // Determine the actual start month
-        let startMonth = earliestAssignmentMonth;
-
-        if (!startMonth || startMonth >= targetMonth) return 0;
-
-        let currentDate = new Date(startMonth + '-01');
-        currentDate.setDate(1);
-
-        let rollover = 0;
-
-        while (true) {
-            const monthStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
-            if (monthStr >= targetMonth) break;
-
-            const assignment = allAssignments.find(a => a.category_id === categoryId && a.month === monthStr);
-            const assigned = assignment?.assigned || 0;
-
-            // Reverted to direct filtering for maximum accuracy
-            const monthStart = monthStr + '-01';
-            const nextMonthDate = new Date(monthStart);
-            nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-            const monthEnd = new Date(nextMonthDate.getTime() - 1).toISOString().split('T')[0];
-
-            const monthSpent = allTransactionsData
-                ? allTransactionsData
-                    .filter(t => t.category_id === categoryId &&
-                        t.date >= monthStart &&
-                        t.date <= monthEnd &&
-                        t.type === 'payment')
-                    .reduce((sum, t) => sum + Math.abs(t.amount), 0)
-                : 0;
-
-            rollover = rollover + assigned - monthSpent;
-
-            currentDate.setMonth(currentDate.getMonth() + 1);
-            currentDate.setDate(1);
-        }
-
-        return rollover;
-    }, [allTransactionsData]);
-
     // Helper function to calculate days remaining in current month
     const getDaysRemainingInMonth = useCallback((date: Date = currentMonth): number => {
         const today = new Date();
@@ -290,11 +237,16 @@ export default function Budget() {
             // checking !transactionsLoading etc.
 
             // Derive data from cache instead of fetching
-            const categoriesData = rawCategoriesData;
+            const categoriesData = activeCategories(
+                rawCategoriesData as unknown as Array<CategoryFromDB & { groups?: { name?: string } | null }>
+            );
+            const activeCategoryIds = new Set(categoriesData.map(category => category.id));
             const allAssignments = allAssignmentsData;
 
             // Filter assignments for current month
-            const assignmentsData = allAssignments.filter(a => a.month === queryMonthString);
+            const assignmentsData = allAssignments.filter(a =>
+                a.month === queryMonthString && activeCategoryIds.has(a.category_id)
+            );
 
             // Filter transactions for current month
             const firstDay = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
@@ -341,7 +293,13 @@ export default function Budget() {
                 // Always use numbers and round to 2 decimals
                 const assigned = Math.round((Number(assignment?.assigned ?? 0)) * 100) / 100;
                 const spent = Math.round((Number(spentByCategory[category.id] || 0)) * 100) / 100;
-                const rollover = Math.round((Number(calculateRolloverForCategory(category.id, queryMonthString, allAssignments || []))) * 100) / 100;
+                const rollover = Math.round((Number(calculateRolloverForCategory(
+                    category.id,
+                    queryMonthString,
+                    allAssignments || [],
+                    allTransactionsData || [],
+                    archiveCutoffMonth(category.archived_at)
+                ))) * 100) / 100;
                 const available = Math.round((assigned + rollover - spent) * 100) / 100;
                 const daysRemaining = getDaysRemainingInMonth();
                 const goal_type: GoalType = (category.goal_type as GoalType) || 'spending';
@@ -379,7 +337,9 @@ export default function Budget() {
             const futureAssignments = isPastMonth
                 ? 0
                 : (allAssignments
-                    ?.filter(assignment => assignment.month > queryMonthString)
+                    ?.filter(assignment =>
+                        assignment.month > queryMonthString && activeCategoryIds.has(assignment.category_id)
+                    )
                     ?.reduce((total, assignment) => total + (assignment.assigned || 0), 0) || 0);
 
             const totalAvailableInCategories = categoriesWithSpent.reduce((total, cat) => total + cat.available, 0) + futureAssignments;
@@ -403,7 +363,7 @@ export default function Budget() {
         } finally {
             setLoading(false);
         }
-    }, [calculateRolloverForCategory, getDaysRemainingInMonth, currentMonth, rawCategoriesData, allAssignmentsData, allTransactionsData]);
+    }, [getDaysRemainingInMonth, currentMonth, rawCategoriesData, allAssignmentsData, allTransactionsData]);
 
     // Helper to refresh all data from server
     const refreshData = async () => {
@@ -1349,11 +1309,18 @@ export default function Budget() {
                                 {error}
                             </div>
                         ) : categories.length === 0 ? (
-                            <OnboardingOverlay onStartOnboarding={() => {
-                                if (!onboarding.isOnboardingActive) {
-                                    onboarding.startOnboarding();
-                                }
-                            }} />
+                            rawCategoriesData.some(category => category.is_archived) ? (
+                                <div className="bg-white/[.03] rounded-lg p-8 text-center">
+                                    <p className="text-white/70 font-medium">All your categories are archived.</p>
+                                    <p className="text-sm text-white/40 mt-1">Open Manage Budget to restore one or create a new category.</p>
+                                </div>
+                            ) : (
+                                <OnboardingOverlay onStartOnboarding={() => {
+                                    if (!onboarding.isOnboardingActive) {
+                                        onboarding.startOnboarding();
+                                    }
+                                }} />
+                            )
                         ) : (
                             <div id="tour-categories" className="space-y-1 md:space-y-2">
                                 {/* Monthly Summary */}

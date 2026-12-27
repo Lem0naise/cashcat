@@ -10,6 +10,7 @@ import { useVendors } from '../hooks/useVendors';
 import { useTransactions } from '../hooks/useTransactions';
 import { getCurrencySymbol } from './charts/utils';
 import { trackEvent } from '@/lib/analytics';
+import { activeCategories } from '@/lib/category-utils';
 
 type Vendor = { id: string; name: string };
 
@@ -53,7 +54,8 @@ export default function QuickAddRow({ onSubmit, onCancel, autoFocus = false, amo
         cachedAccounts.map(a => ({ id: a.id, name: a.name, type: a.type, is_default: a.is_default })),
         [cachedAccounts]
     );
-    const categories = useMemo(() => cachedCategories as any[], [cachedCategories]);
+    const allCategories = useMemo(() => cachedCategories as any[], [cachedCategories]);
+    const categories = useMemo(() => activeCategories(allCategories), [allCategories]);
     const groups = useMemo(() => cachedGroups as any[], [cachedGroups]);
     const allVendors = useMemo(() =>
         cachedVendors.map(v => ({ id: v.id, name: v.name })),
@@ -170,14 +172,15 @@ export default function QuickAddRow({ onSubmit, onCancel, autoFocus = false, amo
             .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
 
         if (recent) {
-            setCategoryId(recent.category_id ?? '');
+            const recentCategoryIsActive = categories.some(c => c.id === recent.category_id);
+            setCategoryId(recentCategoryIsActive ? (recent.category_id ?? '') : '');
             const accExists = accounts.find(a => a.id === recent.account_id);
             setAccountId(accExists ? (recent.account_id ?? defaultAccount) : defaultAccount);
         }
 
         // Move focus to category (or account if income)
         setTimeout(() => catRef.current?.focus(), 30);
-    }, [cachedTransactions, accounts, defaultAccount]);
+    }, [cachedTransactions, categories, accounts, defaultAccount]);
 
     // Close vendor suggestions on outside click
     useEffect(() => {

@@ -14,7 +14,7 @@ export async function listAssignments(
     const supabase = getAdminClient();
     let categoryId = opts.category_id;
     if (!categoryId && opts.category_name) {
-        const cat = await resolveCategory(userId, { category_name: opts.category_name });
+        const cat = await resolveCategory(userId, { category_name: opts.category_name, includeArchived: true });
         categoryId = cat.id;
     }
 

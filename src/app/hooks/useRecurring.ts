@@ -7,7 +7,7 @@ import type { RecurringFrequency, RecurringTransaction } from '@/types/supabase'
 
 export type RecurringWithDetails = RecurringTransaction & {
     account?: { id: string; name: string; type: string } | null;
-    category?: { id: string; name: string; group: string } | null;
+    category?: { id: string; name: string; group: string; is_archived?: boolean } | null;
 };
 
 export function advanceRecurringDateClient(dateStr: string, frequency: RecurringFrequency): string | null {
@@ -43,7 +43,7 @@ export function useRecurringTransactions() {
         queryFn: async () => {
             const supabase = createClient();
             const { data, error } = await (supabase.from('recurring_transactions') as any)
-                .select('*, account:accounts(id,name,type), category:categories(id,name,group)')
+                .select('*, account:accounts(id,name,type), category:categories(id,name,group,is_archived)')
                 .order('next_date', { ascending: true });
 
             if (error) {
@@ -99,7 +99,7 @@ export function useCreateRecurring() {
                     auto_post: payload.auto_post ?? false,
                     is_active: true,
                 })
-                .select('*, account:accounts(id,name,type), category:categories(id,name,group)')
+                .select('*, account:accounts(id,name,type), category:categories(id,name,group,is_archived)')
                 .single();
 
             if (error) throw error;

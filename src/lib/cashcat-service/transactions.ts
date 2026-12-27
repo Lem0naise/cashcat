@@ -1,4 +1,5 @@
 import { getAdminClient } from '@/lib/auth-api';
+import { archiveCutoffMonth } from '@/lib/rollover';
 import { randomUUID } from 'crypto';
 import {
     detectDuplicates,
@@ -156,7 +157,7 @@ export async function listTransactions(userId: string, opts: ListTransactionsOpt
 
     let categoryId = opts.category_id;
     if (!categoryId && opts.category_name) {
-        const cat = await resolveCategory(userId, { category_name: opts.category_name });
+        const cat = await resolveCategory(userId, { category_name: opts.category_name, includeArchived: true });
         categoryId = cat.id;
     }
 
@@ -1493,11 +1494,31 @@ export async function updateTransaction(userId: string, input: UpdateTransaction
     if (input.needs_review !== undefined) updates.needs_review = input.needs_review;
 
     if (input.category_id || input.category_name) {
+        const existingCategoryId = (existing as any).category_id as string | null;
         const cat = await resolveCategory(userId, {
             category_id: input.category_id,
             category_name: input.category_name,
+            includeArchived: true,
         });
+        if (cat.is_archived && cat.id !== existingCategoryId) {
+            throw new ServiceError(
+                400,
+                'category_archived',
+                `Category '${cat.name}' is archived. Restore it before assigning transactions to it.`
+            );
+        }
         updates.category_id = cat.id;
+        if (cat.is_archived) {
+            const nextDate = (updates.date as string | undefined) || String((existing as any).date);
+            const cutoffMonth = archiveCutoffMonth(cat.archived_at);
+            if (cutoffMonth && nextDate.slice(0, 7) > cutoffMonth) {
+                throw new ServiceError(
+                    400,
+                    'validation_failed',
+                    `Category '${cat.name}' is archived. Transactions in it cannot be moved past ${cutoffMonth}.`
+                );
+            }
+        }
     } else if (input.category_id === null) {
         updates.category_id = null;
     }
