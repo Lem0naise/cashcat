@@ -1,4 +1,5 @@
 import { getAdminClient, verifyApiKey } from '@/lib/auth-api';
+import { archiveCutoffMonth, calculateRolloverForCategory } from '@/lib/rollover';
 import { NextRequest } from 'next/server';
 import {
     apiData,
@@ -28,6 +29,8 @@ const BUDGET_LEFT_FIELDS = [
     'rollover',
     'spent',
     'budget_left',
+    'is_archived',
+    'archived_at',
 ] as const;
 
 function getCurrentMonth(): string {
@@ -63,59 +66,6 @@ function parseBooleanParam(
     if (normalized === 'true' || normalized === '1') return { value: true };
     if (normalized === 'false' || normalized === '0') return { value: false };
     return { error: `Invalid ${paramName}. Use true/false` };
-}
-
-function calculateRolloverForCategory(
-    categoryId: string,
-    targetMonth: string,
-    allAssignments: Array<{ category_id: string; month: string; assigned: number | null }>,
-    allTransactionsData: Array<{ category_id: string | null; date: string; amount: number; type: string }>
-): number {
-    if (!categoryId) return 0;
-
-    const categoryAssignments = allAssignments.filter((assignment) => assignment.category_id === categoryId);
-
-    const earliestAssignmentMonth = categoryAssignments.length > 0
-        ? categoryAssignments.reduce((earliest, assignment) => assignment.month < earliest ? assignment.month : earliest, categoryAssignments[0].month)
-        : null;
-
-    const startMonth = earliestAssignmentMonth;
-
-    if (!startMonth || startMonth >= targetMonth) return 0;
-
-    let currentDate = new Date(startMonth + '-01');
-    currentDate.setDate(1);
-
-    let rollover = 0;
-
-    while (true) {
-        const monthStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
-        if (monthStr >= targetMonth) break;
-
-        const assignment = allAssignments.find((a) => a.category_id === categoryId && a.month === monthStr);
-        const assigned = assignment?.assigned || 0;
-
-        const monthStart = monthStr + '-01';
-        const nextMonthDate = new Date(monthStart);
-        nextMonthDate.setMonth(nextMonthDate.getMonth() + 1);
-        const monthEnd = new Date(nextMonthDate.getTime() - 1).toISOString().split('T')[0];
-
-        const monthSpent = allTransactionsData
-            .filter((transaction) =>
-                transaction.category_id === categoryId &&
-                transaction.date >= monthStart &&
-                transaction.date <= monthEnd &&
-                transaction.type === 'payment'
-            )
-            .reduce((sum, transaction) => sum + Math.abs(transaction.amount), 0);
-
-        rollover = rollover + assigned - monthSpent;
-
-        currentDate.setMonth(currentDate.getMonth() + 1);
-        currentDate.setDate(1);
-    }
-
-    return rollover;
 }
 
 async function fetchAllPaymentsUpToMonthEnd(supabase: ReturnType<typeof getAdminClient>, userId: string, endDate: string) {
@@ -168,6 +118,7 @@ export async function GET(request: NextRequest) {
     const goalType = searchParams.get('goal_type');
     const onlyOverspentRaw = searchParams.get('only_overspent');
     const includeZeroRaw = searchParams.get('include_zero');
+    const includeArchivedRaw = searchParams.get('include_archived');
     const minBudgetLeftRaw = searchParams.get('min_budget_left');
     const maxBudgetLeftRaw = searchParams.get('max_budget_left');
     const sort = searchParams.get('sort');
@@ -192,6 +143,11 @@ export async function GET(request: NextRequest) {
     const includeZeroParsed = parseBooleanParam(includeZeroRaw, 'include_zero', true);
     if (includeZeroParsed.error) {
         return apiError(400, 'invalid_parameter', includeZeroParsed.error);
+    }
+
+    const includeArchivedParsed = parseBooleanParam(includeArchivedRaw, 'include_archived', false);
+    if (includeArchivedParsed.error) {
+        return apiError(400, 'invalid_parameter', includeArchivedParsed.error);
     }
 
     const minBudgetLeftParsed = parseNumberParam(minBudgetLeftRaw, 'min_budget_left');
@@ -241,10 +197,11 @@ export async function GET(request: NextRequest) {
 
     let categoriesQuery = supabase
         .from('categories')
-        .select('id, name, goal, goal_type, group, groups(name)')
+        .select('id, name, goal, goal_type, group, is_archived, archived_at, groups(name)')
         .eq('user_id', auth.userId)
         .order('name');
 
+    if (!includeArchivedParsed.value) categoriesQuery = categoriesQuery.eq('is_archived', false);
     if (categoryIdParsed.value) categoriesQuery = categoriesQuery.eq('id', categoryIdParsed.value);
     if (groupIdParsed.value) categoriesQuery = categoriesQuery.eq('group', groupIdParsed.value);
     if (goalTypeParsed.value) categoriesQuery = categoriesQuery.eq('goal_type', goalTypeParsed.value);
@@ -326,7 +283,13 @@ export async function GET(request: NextRequest) {
         const assignment = assignmentsByCategory[category.id];
         const assigned = roundCurrency(Number(assignment?.assigned ?? 0));
         const spent = roundCurrency(Number(spentByCategory[category.id] || 0));
-        const rollover = roundCurrency(Number(calculateRolloverForCategory(category.id, month, allAssignments, allTransactionsData)));
+        const rollover = roundCurrency(Number(calculateRolloverForCategory(
+            category.id,
+            month,
+            allAssignments,
+            allTransactionsData,
+            archiveCutoffMonth(category.archived_at)
+        )));
         const budgetLeft = roundCurrency(assigned + rollover - spent);
 
         return {
@@ -340,6 +303,8 @@ export async function GET(request: NextRequest) {
             rollover,
             spent,
             budget_left: budgetLeft,
+            is_archived: category.is_archived === true,
+            archived_at: category.archived_at ?? null,
         };
     });
 
@@ -392,6 +357,7 @@ export async function GET(request: NextRequest) {
                 start_date: startDate,
                 end_date: endDate,
                 as_of_date: asOfDate,
+                include_archived: includeArchivedParsed.value,
                 sort: sort || null,
                 order,
             },

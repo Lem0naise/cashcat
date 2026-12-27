@@ -19,6 +19,7 @@ import type { RecurringFrequency } from '@/types/supabase';
 import Dropdown from './dropdown';
 import GroupedDropdown from './grouped-dropdown';
 import MoneyInput from './money-input';
+import { activeCategories } from '@/lib/category-utils';
 
 const FREQUENCY_LABELS: Record<RecurringFrequency, string> = {
     daily: 'Daily',
@@ -41,6 +42,7 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
     const { data: accounts = [] } = useAccounts();
     const { data: categories = [] } = useCategories();
     const { data: groups = [] } = useGroups();
+    const activeCategoryList = useMemo(() => activeCategories(categories as any[]), [categories]);
 
     const createMutation = useCreateRecurring();
     const updateMutation = useUpdateRecurring();
@@ -152,6 +154,10 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
     };
 
     const handleToggleActive = async (item: RecurringWithDetails) => {
+        if (!item.is_active && item.category?.is_archived) {
+            toast.error('Restore the category or choose another one before resuming this schedule');
+            return;
+        }
         try {
             await updateMutation.mutateAsync({ id: item.id, updates: { is_active: !item.is_active } });
             toast.success(item.is_active ? 'Schedule paused' : 'Schedule resumed');
@@ -195,7 +201,10 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
                     )}
                 </div>
                 <div className="text-xs text-white/55 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span>{item.category?.name || (item.type === 'income' ? 'Income' : 'Uncategorized')}</span>
+                    <span className={item.category?.is_archived ? 'text-white/35' : ''}>
+                        {item.category?.name || (item.type === 'income' ? 'Income' : 'Uncategorized')}
+                        {item.category?.is_archived ? ' (archived)' : ''}
+                    </span>
                     {item.account?.name && <span>· {item.account.name}</span>}
                     <span className={isDue ? 'text-green font-semibold' : ''}>
                         · Next: {item.next_date}
@@ -230,8 +239,13 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
                 )}
                 <button
                     onClick={() => handleToggleActive(item)}
-                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 text-xs"
-                    title={item.is_active ? 'Pause' : 'Resume'}
+                    disabled={!item.is_active && !!item.category?.is_archived}
+                    className="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-white/60 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+                    title={
+                        !item.is_active && item.category?.is_archived
+                            ? 'Restore the category to resume'
+                            : item.is_active ? 'Pause' : 'Resume'
+                    }
                 >
                     {item.is_active ? 'Pause' : 'Resume'}
                 </button>
@@ -382,7 +396,7 @@ export default function RecurringModal({ isOpen, onClose, formatAmount }: Recurr
                                             required
                                             value={categoryId}
                                             onChange={setCategoryId}
-                                            options={categories.map((c: any) => ({
+                                            options={activeCategoryList.map((c: any) => ({
                                                 value: c.id,
                                                 label: c.name,
                                                 group: groups.find((g: any) => g.id === c.group)?.name || 'Other',

@@ -56,7 +56,7 @@ const TOOL_CATEGORIES = [
         title: 'Groups, Categories, Vendors & Settings (Write)',
         items: [
             { name: 'cashcat_create_group / update / delete', desc: 'Organize budget groups.' },
-            { name: 'cashcat_create_category / update / delete', desc: 'Create or edit categories, monthly goals, goal types, rollover settings, and timeframes.' },
+            { name: 'cashcat_create_category / update / delete', desc: 'Create or edit categories, monthly goals, goal types, rollover settings, and timeframes. Archive or restore with update_category (archived: true/false); delete_category archives categories with history by default via archive_if_in_use.' },
             { name: 'cashcat_manage_vendor & cashcat_set_vendor_mapping', desc: 'Manage vendors and save persistent vendor → category auto-categorization rules.' },
             { name: 'cashcat_update_settings', desc: 'Update preferred currency and default landing page.' },
         ],

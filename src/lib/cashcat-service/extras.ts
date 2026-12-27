@@ -356,7 +356,12 @@ export async function updateSettings(userId: string, input: { currency?: string;
 
 export async function getFinancialOverview(
     userId: string,
-    opts: { month?: string; as_of_date?: string; recent_items_limit?: number } = {}
+    opts: {
+        month?: string;
+        as_of_date?: string;
+        recent_items_limit?: number;
+        include_archived?: boolean;
+    } = {}
 ) {
     const monthArg = opts.month ? assertValidMonth(opts.month) : undefined;
     const asOfDate = opts.as_of_date ? assertValidDate(opts.as_of_date, 'as_of_date') : undefined;
@@ -371,8 +376,18 @@ export async function getFinancialOverview(
     const [settings, accounts, groups, budgetRows, txResult, transferResult, note] = await Promise.all([
         getSettings(userId),
         listAccounts(userId, { include_balance: true, as_of_date: asOfDate }),
-        listGroups(userId, { include_category_count: true, include_budget_totals: true, month: contextMonth }),
-        getBudgetLeft(userId, { month: contextMonth, as_of_date: asOfDate, include_zero: true }),
+        listGroups(userId, {
+            include_category_count: true,
+            include_budget_totals: true,
+            month: contextMonth,
+            include_archived: opts.include_archived,
+        }),
+        getBudgetLeft(userId, {
+            month: contextMonth,
+            as_of_date: asOfDate,
+            include_zero: true,
+            include_archived: opts.include_archived,
+        }),
         listTransactions(userId, { month: contextMonth, limit: 1000, sort: 'date', order: 'desc' }),
         listTransfers(userId, { month: contextMonth, limit: 1000 }),
         getMonthNote(userId, contextMonth),
@@ -462,6 +477,7 @@ export async function getFullContext(
         include_transactions?: boolean;
         include_transfers?: boolean;
         include_budget_left?: boolean;
+        include_archived?: boolean;
         max_rows_per_endpoint?: number;
     } = {}
 ) {
@@ -488,8 +504,17 @@ export async function getFullContext(
     const [settings, accounts, categories, groups, assignments, txRes, transferRes, budgetLeft] = await Promise.all([
         getSettings(userId),
         opts.include_accounts !== false ? listAccounts(userId, { include_balance: true, as_of_date: asOfDate }) : Promise.resolve([]),
-        opts.include_categories !== false ? listCategories(userId) : Promise.resolve([]),
-        opts.include_groups !== false ? listGroups(userId, { include_category_count: true, include_budget_totals: true, month: contextMonth }) : Promise.resolve([]),
+        opts.include_categories !== false
+            ? listCategories(userId, { include_archived: opts.include_archived })
+            : Promise.resolve([]),
+        opts.include_groups !== false
+            ? listGroups(userId, {
+                include_category_count: true,
+                include_budget_totals: true,
+                month: contextMonth,
+                include_archived: opts.include_archived,
+            })
+            : Promise.resolve([]),
         opts.include_assignments !== false
             ? listAssignments(userId, monthArg ? { month: monthArg } : { from_month: startDate?.slice(0, 7), to_month: endDate?.slice(0, 7) })
             : Promise.resolve([]),
@@ -500,7 +525,12 @@ export async function getFullContext(
             ? listTransfers(userId, monthArg ? { month: monthArg, limit: maxRows } : { start_date: startDate, end_date: endDate, limit: maxRows })
             : Promise.resolve({ transfers: [], total: 0 }),
         opts.include_budget_left !== false
-            ? getBudgetLeft(userId, { month: contextMonth, as_of_date: asOfDate, include_zero: true })
+            ? getBudgetLeft(userId, {
+                month: contextMonth,
+                as_of_date: asOfDate,
+                include_zero: true,
+                include_archived: opts.include_archived,
+            })
             : Promise.resolve([]),
     ]);
 

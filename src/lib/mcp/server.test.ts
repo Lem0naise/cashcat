@@ -114,6 +114,21 @@ describe('CashCat MCP Server (Streamable HTTP v2)', () => {
         expect(res?.error?.message).toContain('read-only');
     });
 
+    it('exposes archived category options on category tools and get queries', async () => {
+        const res = await handleJsonRpcMessage(
+            { jsonrpc: '2.0', id: 20, method: 'tools/list' },
+            READ_WRITE_AUTH
+        );
+        const tools = (res?.result as any).tools;
+        const updateCategory = tools.find((t: any) => t.name === 'cashcat_update_category');
+        const deleteCategory = tools.find((t: any) => t.name === 'cashcat_delete_category');
+        const getTool = tools.find((t: any) => t.name === 'cashcat_get');
+
+        expect(updateCategory.inputSchema.properties.archived.type).toBe('boolean');
+        expect(deleteCategory.inputSchema.properties.archive_if_in_use.default).toBe(true);
+        expect(getTool.inputSchema.properties.query.description).toContain('include_archived');
+    });
+
     it('returns -32602 for unknown tool names', async () => {
         const res = await handleJsonRpcMessage(
             {

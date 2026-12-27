@@ -142,6 +142,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 month: { type: 'string', description: 'Optional month in YYYY-MM format (defaults to current month).' },
                 as_of_date: { type: 'string', description: 'Optional as-of date in YYYY-MM-DD within the selected month.' },
                 recent_items_limit: { type: 'integer', minimum: 1, maximum: 200, default: 25 },
+                include_archived: { type: 'boolean', default: false, description: 'Include archived categories in category totals and budget rows.' },
             },
         },
         handler: async (args, auth) =>
@@ -149,6 +150,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 month: asString(args.month),
                 as_of_date: asString(args.as_of_date),
                 recent_items_limit: asNumber(args.recent_items_limit),
+                include_archived: asBoolean(args.include_archived),
             }),
     },
     {
@@ -178,6 +180,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 include_transactions: { type: 'boolean', default: true },
                 include_transfers: { type: 'boolean', default: true },
                 include_budget_left: { type: 'boolean', default: true },
+                include_archived: { type: 'boolean', default: false, description: 'Include archived categories and their budget rows.' },
                 max_rows_per_endpoint: { type: 'integer', minimum: 50, maximum: 1000, default: 500 },
             },
         },
@@ -194,6 +197,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 include_transactions: asBoolean(args.include_transactions),
                 include_transfers: asBoolean(args.include_transfers),
                 include_budget_left: asBoolean(args.include_budget_left),
+                include_archived: asBoolean(args.include_archived),
                 max_rows_per_endpoint: asNumber(args.max_rows_per_endpoint),
             }),
     },
@@ -218,7 +222,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 query: {
                     type: 'object',
                     description:
-                        'Optional filters (e.g. month, start_date, end_date, category_name, account_name, vendor, needs_review, only_overspent, include_balance, limit, offset).',
+                        'Optional filters (e.g. month, start_date, end_date, category_name, account_name, vendor, needs_review, only_overspent, include_balance, include_archived, limit, offset).',
                     additionalProperties: true,
                 },
             },
@@ -245,6 +249,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             month: asString(q.month),
                             include_budget_totals: asBoolean(q.include_budget_totals),
                             include_category_count: asBoolean(q.include_category_count),
+                            include_archived: asBoolean(q.include_archived),
                         }),
                     };
                 case 'categories':
@@ -255,6 +260,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             group_name: asString(q.group_name),
                             q: asString(q.q),
                             goal_type: asString(q.goal_type),
+                            include_archived: asBoolean(q.include_archived),
                         }),
                     };
                 case 'categories/budget-left':
@@ -265,6 +271,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                             as_of_date: asString(q.as_of_date),
                             only_overspent: asBoolean(q.only_overspent),
                             include_zero: asBoolean(q.include_zero),
+                            include_archived: asBoolean(q.include_archived),
                         }),
                     };
                 case 'assignments':
@@ -1221,7 +1228,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
     },
     {
         name: 'cashcat_update_category',
-        description: 'Update a category\'s name, group, monthly goal, goal_type, rollover setting, or timeframe.',
+        description: 'Update a category\'s name, group, monthly goal, goal_type, rollover setting, timeframe, or archive/restore it with archived=true/false.',
         requiredScope: 'mcp:write',
         annotations: {
             title: 'Update Budget Category',
@@ -1243,6 +1250,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 goal_type: { type: 'string', enum: ['spending', 'savings', 'emergency_fund'] },
                 rollover_enabled: { type: 'boolean' },
                 timeframe: { type: 'object' },
+                archived: { type: 'boolean', description: 'true archives the category (keeps history); false restores it.' },
                 dry_run: { type: 'boolean', default: false },
             },
         },
@@ -1257,12 +1265,13 @@ export const MCP_TOOLS: McpToolDefinition[] = [
                 goal_type: asString(args.goal_type) as any,
                 rollover_enabled: asBoolean(args.rollover_enabled),
                 timeframe: isRecord(args.timeframe) ? (args.timeframe as any) : undefined,
+                archived: asBoolean(args.archived),
                 dry_run: asBoolean(args.dry_run),
             }),
     },
     {
         name: 'cashcat_delete_category',
-        description: 'Delete an unused budget category (blocks if transactions still reference it).',
+        description: 'Delete an unused budget category, or archive it when archive_if_in_use=true and transactions still reference it.',
         requiredScope: 'mcp:write',
         annotations: {
             title: 'Delete Budget Category',
@@ -1277,6 +1286,11 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             properties: {
                 category_id: { type: 'string' },
                 category_name: { type: 'string' },
+                archive_if_in_use: {
+                    type: 'boolean',
+                    default: true,
+                    description: 'Archive instead of failing when transactions reference the category. Only unused categories are deleted.',
+                },
                 dry_run: { type: 'boolean', default: false },
             },
         },
@@ -1284,6 +1298,7 @@ export const MCP_TOOLS: McpToolDefinition[] = [
             deleteCategory(auth.userId, {
                 category_id: asString(args.category_id),
                 category_name: asString(args.category_name),
+                archive_if_in_use: asBoolean(args.archive_if_in_use) ?? true,
                 dry_run: asBoolean(args.dry_run),
             }),
     },

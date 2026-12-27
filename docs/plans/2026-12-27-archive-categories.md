@@ -1,6 +1,6 @@
 # Archive categories: implementation plan
 
-- **Status:** Proposed, awaiting review
+- **Status:** Implemented on this branch, ready for review
 - **Branch:** `feature/archive-categories`
 - **Date:** 2026-12-27
 - **Scope:** Add archive/restore for budget categories while preserving transaction and reporting history.
@@ -52,13 +52,13 @@ Do not reuse `is_active`: accounts interpret it as closed/reopened and the brief
 Create one shared pure helper in `src/lib/rollover.ts` and use it everywhere (including the service `helpers.ts` re-export used by existing tests):
 
 ```ts
-calculateRolloverForCategory({
+calculateRolloverForCategory(
   categoryId,
   targetMonth,
   assignments,
   payments,
   archiveMonth, // YYYY-MM from archived_at, or undefined
-})
+)
 ```
 
 Rules:
@@ -256,9 +256,9 @@ Manual QA checklist:
 - No data backfill or destructive migration is required.
 - Docs to update: API docs, MCP docs, Categories & Groups help page, docs search content, and changelog entry when released.
 
-## Open choices for review
+## Decisions applied
 
-1. **Archive month timezone:** proposal uses UTC because services already do. If local-time archival is important around month boundaries, add a stored user time zone or explicit archive-month value before implementation.
-2. **REST category writes:** proposal keeps `/api/v1/categories` read-only. If API clients must archive/restore, add a separate scoped design for category `POST` / `PATCH` endpoints.
-3. **Historical budget view:** proposal hides archived categories from the Budget page for every month and keeps history in Stats/Transactions/Export. If viewing old months in Budget should show archived rows read-only, add a "show archived" toggle as a small follow-up.
-4. **MCP delete default:** proposal matches accounts (`archive_if_in_use` defaults to true). If preserving the old 409-on-omit behavior is preferred, default it to false and require explicit opt-in.
+1. **Archive month timezone:** uses UTC to match the service's existing month helpers. Local-time archival can be added later with a stored user time zone or explicit archive month.
+2. **REST category writes:** `/api/v1/categories` remains read-only. Archive/restore is available through the UI and MCP; REST categories gain fields and `is_archived` / `include_archived` filters.
+3. **Historical budget view:** archived categories are hidden from the Budget page; history remains in Stats, Transactions, and Export.
+4. **MCP delete default:** `cashcat_delete_category` defaults `archive_if_in_use` to true to match accounts. Pass false to preserve the old 409 behavior.

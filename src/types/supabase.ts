@@ -31,6 +31,8 @@ export type Category = {
     start_date?: string;
     end_date?: string;
   } | null;
+  is_archived: boolean;
+  archived_at: string | null;
 }
 
 export type Group = {
@@ -172,33 +174,39 @@ export type Database = {
       }
       categories: {
         Row: {
+          archived_at: string | null
           created_at: string
           goal: number | null
           goal_type: GoalType
           group: string
           id: string
+          is_archived: boolean
           name: string
           rollover_enabled: boolean
           timeframe: Json
           user_id: string
         }
         Insert: {
+          archived_at?: string | null
           created_at?: string
           goal?: number | null
           goal_type?: GoalType
           group: string
           id?: string
+          is_archived?: boolean
           name: string
           rollover_enabled?: boolean
           timeframe: Json
           user_id?: string
         }
         Update: {
+          archived_at?: string | null
           created_at?: string
           goal?: number | null
           goal_type?: GoalType
           group?: string
           id?: string
+          is_archived?: boolean
           name?: string
           rollover_enabled?: boolean
           timeframe?: Json

@@ -424,7 +424,9 @@ export default function ExportModal({ isOpen, onClose, transactions = [], budget
                                                             checked={selectedCategoryIds.includes(cat.id)}
                                                             onChange={() => handleCategoryToggle(cat.id)}
                                                         />
-                                                        <span className={`text-sm truncate ${selectedCategoryIds.includes(cat.id) ? 'text-white' : 'text-white/60 group-hover:text-white/80'}`}>{cat.name}</span>
+                                                        <span className={`text-sm truncate ${selectedCategoryIds.includes(cat.id) ? 'text-white' : 'text-white/60 group-hover:text-white/80'}`}>
+                                                            {cat.name}{cat.is_archived ? ' (archived)' : ''}
+                                                        </span>
                                                     </label>
                                                 ))}
                                             </div>
